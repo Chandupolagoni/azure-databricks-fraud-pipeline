@@ -24,6 +24,17 @@ def test_synthetic_frame_has_expected_row_count_and_schema():
         assert column in df.columns
 
 
+def test_feature_columns_includes_amount_deviation_outlier_flag():
+    """Regression test: `add_amount_deviation_feature`
+    (databricks/src/transformations/fraud_features.py) started computing
+    `is_amount_outlier` and `build_fraud_feature_set` wired it into the Gold
+    `fraud_features` table, but `FEATURE_COLUMNS` here wasn't updated at the same
+    time — so train.py/inference.py/serving.py all kept training and scoring on the
+    old feature set and silently never saw the new column at all.
+    """
+    assert "is_amount_outlier" in FEATURE_COLUMNS
+
+
 def test_synthetic_frame_label_is_binary():
     df = make_synthetic_training_frame(n_rows=500, seed=7)
 

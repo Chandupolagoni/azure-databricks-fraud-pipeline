@@ -25,6 +25,7 @@
 | txn_count_1h / txn_amount_sum_1h | number / decimal | Trailing 1-hour transaction velocity per account |
 | txn_count_24h / txn_amount_sum_24h | number / decimal | Trailing 24-hour transaction velocity per account |
 | is_impossible_travel | boolean | Country changed faster than physically plausible since prior transaction |
+| is_amount_outlier | boolean | Transaction amount more than 3 standard deviations above this account's trailing 30-day mean |
 | distinct_accounts_per_device_24h | number | Distinct accounts seen on the same device in trailing 24h (shared-device signal) |
 | merchant_risk_score | float | Historical chargeback-rate-derived merchant category risk score (0–1) |
 
