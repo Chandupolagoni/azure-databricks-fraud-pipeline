@@ -163,6 +163,26 @@ All notable changes to this project are documented here. Dates are the week the 
   and a Common incidents row (thresholds not clearing on a known stolen-card report) to
   `docs/runbook.md`
 
+## 2026-11-20 — Wire the amount-deviation outlier flag into the trained feature set
+
+- Added `is_amount_outlier` to `ml/src/feature_store.py::FEATURE_COLUMNS` and to
+  `make_synthetic_training_frame`'s generated schema (folded into the synthetic
+  fraud-score weighting alongside the other risk signals)
+- `add_amount_deviation_feature` (`databricks/src/transformations/fraud_features.py`,
+  2026-11-11) started computing `is_amount_outlier` and `build_fraud_feature_set` wired
+  it into the Gold `fraud_features` table, but `FEATURE_COLUMNS` — the single list
+  `train.py`, `inference.py::score_batch`, and `serving.py::build_scoring_payload` all
+  select columns from — was never updated at the same time. The column existed all the
+  way through the pipeline but was silently dropped before it ever reached the model:
+  training never saw it, batch scoring never saw it, and the real-time serving endpoint
+  would have rejected it as an unrecognized feature. This closes that gap so the feature
+  the 2026-11-11 change actually computes is the one the model actually trains and scores on.
+- Added `tests/test_feature_store.py::test_feature_columns_includes_amount_deviation_outlier_flag`
+  as a regression test against the same class of gap recurring for a future feature
+- Documented `is_amount_outlier` in `docs/data_dictionary.md`'s Gold feature table
+  (it was added to the Snowflake `RAW_FRAUD_FEATURES` row on 2026-11-11 but missed here)
+  and in `ml/models/model_card.md`'s feature summary
+
 ## 2026-11-11 — Per-account amount-deviation fraud feature
 
 - Added `add_amount_deviation_feature` to `databricks/src/transformations/fraud_features.py`:
