@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-11-30 — First-time account/merchant fraud feature
+
+- Added `add_first_time_merchant_feature` to `databricks/src/transformations/fraud_features.py`:
+  flags a transaction as the account's first-ever transaction with that merchant
+  (`is_first_time_merchant`), via a per-`(account_id, merchant_id)` cumulative transaction
+  count (`account_merchant_txn_seq`). A stolen card's first real test tends to land on a
+  merchant the account has never used before, and at an amount that may not clear
+  `add_amount_deviation_feature`'s `OUTLIER_ZSCORE_THRESHOLD` on its own -- this gives the
+  model a feature to combine with the amount-deviation signal instead of relying on it alone.
+  Wired into `build_fraud_feature_set` after `add_amount_deviation_feature`.
+- Added `tests/test_fraud_features.py` coverage for the first-time-per-merchant flag flipping
+  back to `True` on a new merchant, and for independent per-account tracking of the same
+  merchant.
+- Documented `is_first_time_merchant`/`account_merchant_txn_seq` in `docs/data_dictionary.md`'s
+  Gold feature table.
+
 ## 2026-11-30 — Card-testing burst detection view
 
 - Added `snowflake/ddl/12_create_card_testing_watchlist.sql`: `MARTS.VW_CARD_TESTING_WATCHLIST`
