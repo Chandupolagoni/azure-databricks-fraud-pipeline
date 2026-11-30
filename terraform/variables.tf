@@ -122,3 +122,15 @@ variable "adf_pipeline_failure_alert_window_minutes" {
   type        = number
   default     = 15
 }
+
+variable "databricks_job_failure_alert_threshold" {
+  description = "Number of failed Databricks job runs allowed per evaluation window before the job-failure alert fires (modules/monitoring). Defaults to 0 (first failure pages), matching adf_pipeline_failure_alert_threshold's reasoning."
+  type        = number
+  default     = 0
+}
+
+variable "databricks_job_failure_alert_window_minutes" {
+  description = "Evaluation window, in minutes, the Databricks job-failure alert's failure count is summed over (modules/monitoring)."
+  type        = number
+  default     = 15
+}

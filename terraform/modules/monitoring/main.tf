@@ -83,6 +83,14 @@ resource "azurerm_monitor_diagnostic_setting" "databricks_workspace" {
   enabled_log {
     category = "workspace"
   }
+
+  # Job run lifecycle events (run start/success/failure), feeding the
+  # databricks_job_failure alert below. Kept in this same diagnostic setting rather than a
+  # second one, consistent with how clusters/notebook/secrets/workspace are already combined
+  # here.
+  enabled_log {
+    category = "jobs"
+  }
 }
 
 # Key Vault secret-access audit logs into the same shared Log Analytics workspace. Every
@@ -246,3 +254,50 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "adf_pipeline_failure"
   tags         = var.tags
 }
 
+
+# Log-based alert on the Databricks workspace's job-run log category ingested above (the
+# "jobs" enabled_log added to the databricks_workspace diagnostic setting). The ADF
+# pipeline-failure alert above covers a failed pl_ingest_raw_transactions/
+# pl_orchestrate_full_pipeline run, but neither that alert nor the workspace-level
+# accounts/clusters/notebook/secrets/workspace audit logs already ingested say anything about
+# a Databricks job itself failing (e.g. job_config.json's Bronze/Silver/Gold job, or
+# drift_monitor_job_config.json) -- previously that only surfaced via the Databricks Jobs UI
+# or a stalled downstream Gold/Snowflake table, both after-the-fact. Defaults to firing on the
+# first failure in a window, matching adf_pipeline_failure's reasoning: a failed scheduled job
+# run is not expected in normal operation.
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "databricks_job_failure" {
+  name                = "alert-${var.name_prefix}-databricks-job-failure"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+
+  evaluation_frequency = "PT${var.databricks_job_failure_alert_window_minutes}M"
+  window_duration      = "PT${var.databricks_job_failure_alert_window_minutes}M"
+  scopes               = [azurerm_log_analytics_workspace.this.id]
+  severity             = 1
+
+  criteria {
+    query = <<-QUERY
+      DatabricksJobs
+      | where ActionName == "runFailed"
+      | summarize FailureCount = count()
+    QUERY
+
+    time_aggregation_method = "Count"
+    threshold                = var.databricks_job_failure_alert_threshold
+    operator                 = "GreaterThan"
+
+    failing_periods {
+      minimum_failing_periods_to_trigger_alert = 1
+      number_of_evaluation_periods             = 1
+    }
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.data_alerts.id]
+  }
+
+  description  = "Databricks job runs failed more than ${var.databricks_job_failure_alert_threshold} time(s) within a ${var.databricks_job_failure_alert_window_minutes}-minute window."
+  display_name = "Databricks job failure detected — ${var.name_prefix}"
+  enabled      = true
+  tags         = var.tags
+}
