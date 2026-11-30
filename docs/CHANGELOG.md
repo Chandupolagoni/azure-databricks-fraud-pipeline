@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-11-30 — Dormant-account reactivation watchlist view
+
+- Added `snowflake/ddl/13_create_dormant_account_reactivation_view.sql`:
+  `MARTS.VW_DORMANT_ACCOUNT_REACTIVATION_WATCHLIST` flags a transaction that landed after a
+  long silent gap on that account (`dormant_days >= 60`, reactivation within the trailing 7
+  days), tiered `ELEVATED`/`HIGH` at 60/180 days dormant. Unlike the existing velocity
+  (`VW_ACCOUNT_VELOCITY_WATCHLIST`) and card-testing (`VW_CARD_TESTING_WATCHLIST`) views,
+  which both look for unusual activity *within* a trailing window, this looks at the gap
+  *since* the account's previous transaction -- a dormant-or-forgotten account suddenly
+  transacting again is a common account-takeover pattern that a window-based view has no
+  prior activity to compare against and so can't catch.
+  `VW_DORMANT_ACCOUNT_REACTIVATION_TRIAGE_QUEUE` filters to `ELEVATED`/`HIGH`, sorted by
+  `dormant_days` then `reactivation_amount`.
+- Documented both views in `docs/data_dictionary.md`; added a Daily operation review bullet
+  and a Common incidents row to `docs/runbook.md`.
+
 ## 2026-11-30 — First-time account/merchant fraud feature
 
 - Added `add_first_time_merchant_feature` to `databricks/src/transformations/fraud_features.py`:

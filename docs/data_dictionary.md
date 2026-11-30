@@ -163,3 +163,23 @@ cadence of a card-testing attack rather than a multi-day fraud burst. See DDL in
 `VW_CARD_TESTING_TRIAGE_QUEUE` is `VW_CARD_TESTING_WATCHLIST` filtered to
 `ELEVATED`/`HIGH`, sorted by distinct merchant spread then transaction count -- see
 `docs/runbook.md`'s Daily operation section.
+
+## Snowflake: `MARTS.VW_DORMANT_ACCOUNT_REACTIVATION_WATCHLIST`, `MARTS.VW_DORMANT_ACCOUNT_REACTIVATION_TRIAGE_QUEUE`
+
+Flags a transaction that landed after a long silent gap on that account -- independent of any
+fixed trailing window, unlike the velocity/card-testing views above, since the signal here is
+the *gap itself*, not activity within a window. Recency-filtered to reactivations in the
+trailing 7 days. See DDL in `snowflake/ddl/13_create_dormant_account_reactivation_view.sql`.
+
+| Column | Type | Description |
+|---|---|---|
+| reactivation_transaction_id | string | The transaction that broke the dormancy gap |
+| reactivation_ts | timestamp | When the reactivating transaction occurred |
+| prior_transaction_ts | timestamp | This account's previous transaction, before the gap |
+| dormant_days | number | Days between `prior_transaction_ts` and `reactivation_ts` |
+| reactivation_amount | decimal | Amount of the reactivating transaction |
+| dormancy_tier | string | `NORMAL`, `ELEVATED` (>=60 days dormant), or `HIGH` (>=180 days dormant) |
+
+`VW_DORMANT_ACCOUNT_REACTIVATION_TRIAGE_QUEUE` is the watchlist filtered to `ELEVATED`/`HIGH`,
+sorted by `dormant_days` then `reactivation_amount` -- see `docs/runbook.md`'s Daily operation
+section.
