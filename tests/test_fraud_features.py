@@ -13,6 +13,7 @@ from pyspark.sql import functions as F  # noqa: E402
 from transformations.fraud_features import (  # noqa: E402
     add_amount_deviation_feature,
     add_device_reuse_feature,
+    add_first_time_merchant_feature,
     add_geo_velocity_feature,
     add_merchant_risk_score,
 )
@@ -85,3 +86,33 @@ def test_amount_deviation_does_not_flag_first_transaction(spark):
 
     out = add_amount_deviation_feature(df).collect()[0]
     assert out["is_amount_outlier"] is False
+
+
+def test_first_time_merchant_flags_only_the_first_account_merchant_pairing(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "m1", "t1", "2024-01-01 00:00:00"),
+            ("a1", "m1", "t2", "2024-01-02 00:00:00"),  # 2nd txn, same account+merchant
+            ("a1", "m2", "t3", "2024-01-03 00:00:00"),  # different merchant -> first again
+        ],
+        ["account_id", "merchant_id", "transaction_id", "transaction_ts"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_first_time_merchant_feature(df).collect()}
+    assert out["t1"]["is_first_time_merchant"] is True
+    assert out["t2"]["is_first_time_merchant"] is False
+    assert out["t3"]["is_first_time_merchant"] is True
+
+
+def test_first_time_merchant_tracks_separate_accounts_independently(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "m1", "t1", "2024-01-01 00:00:00"),
+            ("a2", "m1", "t2", "2024-01-01 00:00:00"),  # same merchant, different account
+        ],
+        ["account_id", "merchant_id", "transaction_id", "transaction_ts"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_first_time_merchant_feature(df).collect()}
+    assert out["t1"]["is_first_time_merchant"] is True
+    assert out["t2"]["is_first_time_merchant"] is True

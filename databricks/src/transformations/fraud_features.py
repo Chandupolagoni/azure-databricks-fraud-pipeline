@@ -108,6 +108,34 @@ def add_amount_deviation_feature(df: DataFrame) -> DataFrame:
     )
 
 
+def add_first_time_merchant_feature(df: DataFrame) -> DataFrame:
+    """Flags a transaction as the account's first-ever transaction with that merchant.
+
+    On its own this is a weak signal -- every legitimate account-merchant relationship starts
+    somewhere -- but it's exactly the missing half of `add_amount_deviation_feature`: a stolen
+    card's first real test tends to be a normal-or-larger purchase at a merchant the account
+    has never used before, which an amount-outlier flag alone can miss (the amount may not
+    clear OUTLIER_ZSCORE_THRESHOLD) and the card-testing view
+    (`snowflake/ddl/12_create_card_testing_watchlist.sql`) is tuned for a different pattern
+    (many small transactions, not one unfamiliar one). Uses a per-(account_id, merchant_id)
+    cumulative count rather than a time-bounded window, so it's correct from the very first
+    transaction a pair has ever had, with no bootstrap period needed.
+    """
+    account_merchant_window = (
+        Window.partitionBy("account_id", "merchant_id")
+        .orderBy(F.col("transaction_ts").cast("long"))
+        .rowsBetween(Window.unboundedPreceding, Window.currentRow)
+    )
+
+    return df.withColumn(
+        "account_merchant_txn_seq",
+        F.count("transaction_id").over(account_merchant_window),
+    ).withColumn(
+        "is_first_time_merchant",
+        F.col("account_merchant_txn_seq") == 1,
+    )
+
+
 def add_merchant_risk_score(df: DataFrame, merchant_risk_lookup: DataFrame) -> DataFrame:
     """Joins a precomputed merchant-category risk score (chargeback rate historical avg)."""
     return df.join(merchant_risk_lookup, on="merchant_category", how="left").fillna(
@@ -120,5 +148,6 @@ def build_fraud_feature_set(df: DataFrame, merchant_risk_lookup: DataFrame) -> D
     df = add_geo_velocity_feature(df)
     df = add_device_reuse_feature(df)
     df = add_amount_deviation_feature(df)
+    df = add_first_time_merchant_feature(df)
     df = add_merchant_risk_score(df, merchant_risk_lookup)
     return df
