@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-11-30 — Retry policy on raw-zone copy activity
+
+- Added a `policy` block (`retry: 3`, `retryIntervalInSeconds: 30`, `timeout: 0.12:00:00`) to
+  `CopyToRawZone` in `adf/pipelines/pl_ingest_raw_transactions.json`. `ForEachSourceFile` runs
+  up to 8 of these copies concurrently (`batchCount: 8`), and previously any one of them
+  hitting a transient blob-storage or network blip failed that iteration -- and therefore the
+  whole `ForEachSourceFile` activity, since it isn't configured to continue past a failed
+  item -- with no retry before `LogIngestionAudit` was skipped and the pipeline run failed.
+  `LookupSourceFileManifest` is left without a retry policy for now: it's a single read of one
+  known-small manifest file, not a per-file fan-out, so a genuine failure there is more likely
+  to mean the manifest itself is missing or malformed (see `docs/runbook.md`'s
+  `ForEachSourceFile` runs zero iterations incident) than a transient blip worth retrying.
+
 ## 2026-11-30 — Databricks job-failure alert
 
 - Added a `jobs` `enabled_log` category to the existing `databricks_workspace` diagnostic

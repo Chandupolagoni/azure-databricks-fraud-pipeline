@@ -78,6 +78,7 @@ Review the MLflow run in the tracking UI; if `auc_pr` clears the gate the model 
 | Symptom | Likely cause | First step |
 |---|---|---|
 | ADF copy activity failing on landing files | Source file schema drift | Check `LookupSourceFileManifest` output vs. `ds_landing_source_file` schema |
+| `ForEachSourceFile` iteration fails after retries, not on the first attempt | `CopyToRawZone`'s retry policy (3 retries, 30s apart) exhausted -- a landing-zone outage or storage throttling lasting longer than ~2 minutes, not a one-off blip | Check the landing storage account's own health/throttling metrics before re-running; a transient blip alone would have self-healed within the retry policy |
 | `ForEachSourceFile` runs zero iterations (no copy failures, but nothing lands in `raw/`) | `landing/_control/manifest_<ingestDate>.json` is missing, empty, or wasn't refreshed for today | Confirm the landing export job wrote today's manifest with an entry per expected `sourceSystem` before `tr_daily_schedule` fired; re-run `pl_ingest_raw_transactions` once it's in place |
 | Databricks job stuck / OOM | Skewed partition or undersized job cluster | Check Spark UI stage metrics; consider raising `autoscale.max_workers` in `job_config.json` |
 | Snowpipe not ingesting new files | Event Grid notification integration misconfigured | `ALTER PIPE ... REFRESH` to manually backfill, then check the notification integration |
