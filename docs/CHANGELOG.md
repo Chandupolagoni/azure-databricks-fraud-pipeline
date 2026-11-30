@@ -4,6 +4,23 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-11-30 — Databricks job-failure alert
+
+- Added a `jobs` `enabled_log` category to the existing `databricks_workspace` diagnostic
+  setting in `terraform/modules/monitoring/main.tf`, and a new
+  `azurerm_monitor_scheduled_query_rules_alert_v2.databricks_job_failure` resource that pages
+  the shared `data_alerts` action group on failed Databricks job runs. The ADF
+  pipeline-failure alert already covers a failed `pl_ingest_raw_transactions`/
+  `pl_orchestrate_full_pipeline` run, but neither it nor the existing workspace-level audit
+  logs said anything about `job_config.json`'s Bronze/Silver/Gold job or
+  `drift_monitor_job_config.json` itself failing -- this closes that gap, the compute-side
+  counterpart to the ADF alert.
+- Added `databricks_job_failure_alert_threshold` (default `0`, first failure pages) and
+  `databricks_job_failure_alert_window_minutes` (default `15`) to
+  `terraform/modules/monitoring/variables.tf` and `terraform/variables.tf`, and wired both
+  through `module "monitoring"` in `terraform/main.tf`.
+- Added a Daily operation review bullet and a Common incidents row to `docs/runbook.md`.
+
 ## 2026-11-30 — Dormant-account reactivation watchlist view
 
 - Added `snowflake/ddl/13_create_dormant_account_reactivation_view.sql`:
