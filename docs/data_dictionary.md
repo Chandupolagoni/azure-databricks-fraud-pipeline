@@ -142,3 +142,22 @@ pulled from `SNOWFLAKE.ACCOUNT_USAGE.TASK_HISTORY`. See DDL in
 `TASK_REFRESH_FRAUD_SCORES` consequently never ran (its `AFTER` dependency was never
 satisfied, so it produces no row of its own rather than a second failure) — see
 `docs/runbook.md`'s Daily operation section.
+
+## Snowflake: `MARTS.VW_CARD_TESTING_WATCHLIST`, `MARTS.VW_CARD_TESTING_TRIAGE_QUEUE`
+
+Trailing-1-hour burst detector for low-dollar transactions (`<= $2.00`) spread across
+multiple merchants per account -- the short-window, low-dollar counterpart to
+`VW_ACCOUNT_VELOCITY_WATCHLIST`'s 7-day flagged-rate view, tuned for the minutes-long
+cadence of a card-testing attack rather than a multi-day fraud burst. See DDL in
+`snowflake/ddl/12_create_card_testing_watchlist.sql`.
+
+| Column | Type | Description |
+|---|---|---|
+| small_txn_count_1h | number | Transactions `<= $2.00` from this account in the trailing hour |
+| distinct_merchants_1h | number | Distinct merchants those small transactions hit -- the stronger of the two card-testing signals |
+| first_small_txn_at / last_small_txn_at | timestamp | Span of the small-transaction burst within the window |
+| card_testing_tier | string | `NORMAL`, `ELEVATED` (>=3 txns across >=2 merchants), or `HIGH` (>=5 txns across >=3 merchants) |
+
+`VW_CARD_TESTING_TRIAGE_QUEUE` is `VW_CARD_TESTING_WATCHLIST` filtered to
+`ELEVATED`/`HIGH`, sorted by distinct merchant spread then transaction count -- see
+`docs/runbook.md`'s Daily operation section.

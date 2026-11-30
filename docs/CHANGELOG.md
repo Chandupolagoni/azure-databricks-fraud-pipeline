@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-11-30 — Card-testing burst detection view
+
+- Added `snowflake/ddl/12_create_card_testing_watchlist.sql`: `MARTS.VW_CARD_TESTING_WATCHLIST`
+  flags accounts with a cluster of low-dollar (`<= $2.00`) transactions across multiple
+  merchants within a trailing 1-hour window -- the short-window, low-dollar counterpart to
+  `VW_ACCOUNT_VELOCITY_WATCHLIST`'s 7-day flagged-rate view. A card-testing attack (a stolen
+  card run through a string of tiny authorizations to confirm it's still live before a large
+  purchase) plays out in minutes and rarely trips `fraud_features.py`'s
+  `OUTLIER_ZSCORE_THRESHOLD`, which is tuned for unusually *large* transactions, not unusually
+  *many small* ones -- so the existing 7-day account view is both too slow and tuned for the
+  wrong signal to catch it. `VW_CARD_TESTING_TRIAGE_QUEUE` filters to `ELEVATED`/`HIGH`,
+  sorted by distinct merchant spread then transaction count.
+- Documented both views in `docs/data_dictionary.md`; added a Daily operation review bullet
+  and a Common incidents row (thresholds not clearing on a known stolen-card report) to
+  `docs/runbook.md`
+
 ## 2026-11-11 — Per-account amount-deviation fraud feature
 
 - Added `add_amount_deviation_feature` to `databricks/src/transformations/fraud_features.py`:
