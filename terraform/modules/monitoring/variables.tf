@@ -82,3 +82,15 @@ variable "databricks_job_failure_alert_window_minutes" {
   type        = number
   default     = 15
 }
+
+variable "key_vault_access_denied_alert_threshold" {
+  description = "Number of denied/failed Key Vault operations (AuditEvent, ResultType != \"Success\") allowed within one evaluation window (see key_vault_access_denied_alert_window_minutes) before the access-denied alert fires. Unlike adf_pipeline_failure_alert_threshold/databricks_job_failure_alert_threshold, this defaults to a small positive value rather than 0, since an occasional denied call (a redeployed app with a stale access policy, a typo'd secret name) is normal and not every occurrence should page."
+  type        = number
+  default     = 5
+}
+
+variable "key_vault_access_denied_alert_window_minutes" {
+  description = "Evaluation window, in minutes, the Key Vault access-denied alert's denied-call count is summed over."
+  type        = number
+  default     = 15
+}

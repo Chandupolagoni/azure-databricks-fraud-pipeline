@@ -301,3 +301,53 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "databricks_job_failur
   enabled      = true
   tags         = var.tags
 }
+
+# Log-based alert on the Key Vault AuditEvent diagnostic logs ingested above (the
+# key_vault diagnostic setting). The existing secret-access review (docs/runbook.md's
+# Daily operation section) only surfaces a denied/failed Key Vault call when someone
+# happens to go looking for it -- for a financial platform, a burst of denied
+# GetSecret/SetSecret calls (a misconfigured app registration hitting the wrong vault,
+# an expired access policy, or a credential actually being probed) deserves the same
+# near-real-time page the mass-blob-delete and pipeline/job-failure alerts above already
+# give their respective resources, rather than waiting on a human to query AuditEvent.
+# Unlike those alerts, a handful of denied calls happens occasionally in normal operation
+# (an app redeployed with a stale access policy, a one-off typo'd secret name), so this
+# defaults to a small positive threshold rather than paging on the first failure.
+resource "azurerm_monitor_scheduled_query_rules_alert_v2" "key_vault_access_denied" {
+  name                = "alert-${var.name_prefix}-key-vault-access-denied"
+  resource_group_name = var.resource_group_name
+  location            = var.location
+
+  evaluation_frequency = "PT${var.key_vault_access_denied_alert_window_minutes}M"
+  window_duration      = "PT${var.key_vault_access_denied_alert_window_minutes}M"
+  scopes               = [azurerm_log_analytics_workspace.this.id]
+  severity             = 1
+
+  criteria {
+    query = <<-QUERY
+      AzureDiagnostics
+      | where ResourceProvider == "MICROSOFT.KEYVAULT"
+      | where Category == "AuditEvent"
+      | where ResultType != "Success"
+      | summarize DeniedCount = count()
+    QUERY
+
+    time_aggregation_method = "Count"
+    threshold                = var.key_vault_access_denied_alert_threshold
+    operator                 = "GreaterThan"
+
+    failing_periods {
+      minimum_failing_periods_to_trigger_alert = 1
+      number_of_evaluation_periods             = 1
+    }
+  }
+
+  action {
+    action_groups = [azurerm_monitor_action_group.data_alerts.id]
+  }
+
+  description  = "Denied/failed Key Vault operations exceeded ${var.key_vault_access_denied_alert_threshold} within a ${var.key_vault_access_denied_alert_window_minutes}-minute window."
+  display_name = "Key Vault access denied spike — ${var.name_prefix}"
+  enabled      = true
+  tags         = var.tags
+}
