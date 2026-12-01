@@ -21,6 +21,11 @@ mass_delete_alert_threshold = 200
 # unlike prod where any failure should page immediately (adf_pipeline_failure_alert_threshold default of 0)
 adf_pipeline_failure_alert_threshold = 3
 
+# Dev's shared service principal credentials rotate more often and test fixtures
+# occasionally hit a stale access policy, so a few denied calls per window is routine
+# here too, unlike prod's default (key_vault_access_denied_alert_threshold = 5)
+key_vault_access_denied_alert_threshold = 15
+
 vnet_address_space              = ["10.20.0.0/16"]
 databricks_public_subnet_cidr   = "10.20.1.0/24"
 databricks_private_subnet_cidr  = "10.20.2.0/24"
