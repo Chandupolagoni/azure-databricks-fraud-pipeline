@@ -29,6 +29,8 @@
 | merchant_risk_score | float | Historical chargeback-rate-derived merchant category risk score (0–1) |
 | account_merchant_txn_seq | number | Cumulative count of this account's transactions with this specific merchant, including the current one |
 | is_first_time_merchant | boolean | `True` when this is the account's first-ever transaction with this merchant (`account_merchant_txn_seq == 1`) |
+| is_round_amount | boolean | `True` when the amount is a positive multiple of 50 with no cents (e.g. $100.00, $500.00) -- a structuring/card-testing signal |
+| round_amount_rate_7d | float | Trailing 7-day fraction of this account's transactions flagged `is_round_amount` |
 
 ## Snowflake: `MARTS.FCT_TRANSACTIONS`, `MARTS.FRAUD_RISK_SCORES`
 

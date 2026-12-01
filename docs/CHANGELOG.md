@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-01 — Round-dollar-amount structuring feature
+
+- Added `add_round_amount_feature` to `databricks/src/transformations/fraud_features.py`:
+  flags transactions with a positive, no-cents, multiple-of-50 amount (`is_round_amount`) and
+  computes each account's trailing 7-day rate of such amounts (`round_amount_rate_7d`). None of
+  the existing features look at the shape of the amount itself --
+  `add_amount_deviation_feature` catches amounts unusually large for the account, but a round,
+  human- or script-picked dollar figure is a distinct structuring/card-testing signal that can
+  hide inside an otherwise ordinary-sized transaction. Wired into `build_fraud_feature_set`.
+- Documented both new columns in `docs/data_dictionary.md`'s `fraud_features` table.
+- Added `tests/test_fraud_features.py::test_round_amount_flags_round_dollar_values` and
+  `::test_round_amount_rate_reflects_trailing_window` covering the flag and the trailing-window
+  rate computation.
+
 ## 2026-11-30 — Retry policy on raw-zone copy activity
 
 - Added a `policy` block (`retry: 3`, `retryIntervalInSeconds: 30`, `timeout: 0.12:00:00`) to
