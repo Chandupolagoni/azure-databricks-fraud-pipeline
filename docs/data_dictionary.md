@@ -185,3 +185,27 @@ trailing 7 days. See DDL in `snowflake/ddl/13_create_dormant_account_reactivatio
 `VW_DORMANT_ACCOUNT_REACTIVATION_TRIAGE_QUEUE` is the watchlist filtered to `ELEVATED`/`HIGH`,
 sorted by `dormant_days` then `reactivation_amount` -- see `docs/runbook.md`'s Daily operation
 section.
+
+## Snowflake: `MARTS.VW_IMPOSSIBLE_TRAVEL_WATCHLIST`, `MARTS.VW_IMPOSSIBLE_TRAVEL_TRIAGE_QUEUE`
+
+Flags a transaction whose `country_code` differs from the same account's immediately
+preceding transaction, landing too soon after it (<3h) for plausible travel between the two
+-- unlike the velocity/card-testing/dormancy views above, this looks at *where from*, not how
+much, how often, or how long since. See DDL in
+`snowflake/ddl/14_create_impossible_travel_watchlist.sql`.
+
+| Column | Type | Description |
+|---|---|---|
+| flagged_transaction_id | string | The transaction that triggered the flag |
+| flagged_ts | timestamp | When the flagged transaction occurred |
+| flagged_country_code | string | Country of the flagged transaction |
+| prior_transaction_ts | timestamp | This account's previous transaction |
+| prior_country_code | string | Country of the previous transaction |
+| minutes_since_prior | number | Minutes between the two transactions |
+| flagged_amount | decimal | Amount of the flagged transaction |
+| flagged_channel | string | Channel of the flagged transaction |
+| travel_risk_tier | string | `NORMAL`, `ELEVATED` (<3h gap), or `CRITICAL` (<1h gap) |
+
+`VW_IMPOSSIBLE_TRAVEL_TRIAGE_QUEUE` is the watchlist filtered to `ELEVATED`/`CRITICAL`, sorted
+by `minutes_since_prior` ascending then `flagged_amount` descending -- see
+`docs/runbook.md`'s Daily operation section.
