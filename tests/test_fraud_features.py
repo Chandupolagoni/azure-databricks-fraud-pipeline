@@ -16,6 +16,7 @@ from transformations.fraud_features import (  # noqa: E402
     add_first_time_merchant_feature,
     add_geo_velocity_feature,
     add_merchant_risk_score,
+    add_round_amount_feature,
 )
 
 
@@ -116,3 +117,34 @@ def test_first_time_merchant_tracks_separate_accounts_independently(spark):
     out = {row["transaction_id"]: row for row in add_first_time_merchant_feature(df).collect()}
     assert out["t1"]["is_first_time_merchant"] is True
     assert out["t2"]["is_first_time_merchant"] is True
+
+
+def test_round_amount_flags_round_dollar_values(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 00:00:00", 100.00),
+            ("a1", "t2", "2024-01-01 01:00:00", 42.17),
+            ("a1", "t3", "2024-01-01 02:00:00", 500.00),
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "amount"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_round_amount_feature(df).collect()}
+    assert out["t1"]["is_round_amount"] is True
+    assert out["t2"]["is_round_amount"] is False
+    assert out["t3"]["is_round_amount"] is True
+
+
+def test_round_amount_rate_reflects_trailing_window(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 00:00:00", 100.00),
+            ("a1", "t2", "2024-01-01 01:00:00", 200.00),
+            ("a1", "t3", "2024-01-01 02:00:00", 17.42),
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "amount"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_round_amount_feature(df).collect()}
+    # By t3, 2 of the 3 trailing-window transactions were round amounts.
+    assert abs(out["t3"]["round_amount_rate_7d"] - (2 / 3)) < 1e-9
