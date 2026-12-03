@@ -21,6 +21,18 @@ All notable changes to this project are documented here. Dates are the week the 
   the null-`device_id` no-op case
 - Documented the two new Gold columns in `docs/data_dictionary.md`
 
+## 2026-12-03 — Impossible-travel watchlist
+
+- Added `snowflake/ddl/14_create_impossible_travel_watchlist.sql`: `VW_IMPOSSIBLE_TRAVEL_WATCHLIST`
+  flags a transaction whose `country_code` differs from the same account's immediately
+  preceding transaction, landing too soon after it (<3h) for plausible travel between the
+  two -- a compromised-card signal distinct from the existing velocity, card-testing, and
+  dormancy views, none of which look at *where* a transaction came from.
+  `VW_IMPOSSIBLE_TRAVEL_TRIAGE_QUEUE` filters to `ELEVATED`/`CRITICAL`, shortest gap first
+  then by amount.
+- Documented both views in `docs/data_dictionary.md` and added a Daily operation bullet to
+  `docs/runbook.md`.
+
 ## 2026-12-01 — Round-dollar-amount structuring feature
 
 - Added `add_round_amount_feature` to `databricks/src/transformations/fraud_features.py`:
