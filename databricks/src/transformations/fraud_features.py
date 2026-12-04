@@ -136,6 +136,38 @@ def add_first_time_merchant_feature(df: DataFrame) -> DataFrame:
     )
 
 
+def add_new_device_for_account_feature(df: DataFrame) -> DataFrame:
+    """Flags a transaction as the account's first-ever transaction from that device.
+
+    `add_device_reuse_feature` looks at a device from the *device's* perspective (how many
+    distinct accounts have used it), which is a strong shared-device/fraud-ring signal but
+    says nothing about the far more common account-takeover pattern: a single account
+    transacting from a device it has never used before, with no other account involved at
+    all -- exactly the moment a stolen credential set gets used on the fraudster's own
+    phone/browser for the first time. Shaped like `add_first_time_merchant_feature`'s
+    per-(account, X) cumulative count, applied to `device_id` instead of `merchant_id`.
+    `device_id` is only populated for the `digital` channel (see data_dictionary.md), so
+    `card-present`/`card-not-present`/`atm` rows -- which have no device to be new -- are
+    left unflagged rather than counted as "new" against a null device.
+    """
+    account_device_window = (
+        Window.partitionBy("account_id", "device_id")
+        .orderBy(F.col("transaction_ts").cast("long"))
+        .rowsBetween(Window.unboundedPreceding, Window.currentRow)
+    )
+
+    return df.withColumn(
+        "account_device_txn_seq",
+        F.when(
+            F.col("device_id").isNotNull(),
+            F.count("transaction_id").over(account_device_window),
+        ),
+    ).withColumn(
+        "is_new_device_for_account",
+        F.coalesce(F.col("account_device_txn_seq") == 1, F.lit(False)),
+    )
+
+
 def add_merchant_risk_score(df: DataFrame, merchant_risk_lookup: DataFrame) -> DataFrame:
     """Joins a precomputed merchant-category risk score (chargeback rate historical avg)."""
     return df.join(merchant_risk_lookup, on="merchant_category", how="left").fillna(
@@ -177,6 +209,7 @@ def build_fraud_feature_set(df: DataFrame, merchant_risk_lookup: DataFrame) -> D
     df = add_device_reuse_feature(df)
     df = add_amount_deviation_feature(df)
     df = add_first_time_merchant_feature(df)
+    df = add_new_device_for_account_feature(df)
     df = add_merchant_risk_score(df, merchant_risk_lookup)
     df = add_round_amount_feature(df)
     return df

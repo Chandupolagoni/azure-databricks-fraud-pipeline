@@ -16,6 +16,7 @@ from transformations.fraud_features import (  # noqa: E402
     add_first_time_merchant_feature,
     add_geo_velocity_feature,
     add_merchant_risk_score,
+    add_new_device_for_account_feature,
     add_round_amount_feature,
 )
 
@@ -117,6 +118,49 @@ def test_first_time_merchant_tracks_separate_accounts_independently(spark):
     out = {row["transaction_id"]: row for row in add_first_time_merchant_feature(df).collect()}
     assert out["t1"]["is_first_time_merchant"] is True
     assert out["t2"]["is_first_time_merchant"] is True
+
+
+def test_new_device_flags_only_the_first_account_device_pairing(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "d1", "t1", "2024-01-01 00:00:00"),
+            ("a1", "d1", "t2", "2024-01-02 00:00:00"),  # 2nd txn, same account+device
+            ("a1", "d2", "t3", "2024-01-03 00:00:00"),  # different device -> new again
+        ],
+        ["account_id", "device_id", "transaction_id", "transaction_ts"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_new_device_for_account_feature(df).collect()}
+    assert out["t1"]["is_new_device_for_account"] is True
+    assert out["t2"]["is_new_device_for_account"] is False
+    assert out["t3"]["is_new_device_for_account"] is True
+
+
+def test_new_device_tracks_separate_accounts_independently(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "d1", "t1", "2024-01-01 00:00:00"),
+            ("a2", "d1", "t2", "2024-01-01 00:00:00"),  # same device, different account
+        ],
+        ["account_id", "device_id", "transaction_id", "transaction_ts"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_new_device_for_account_feature(df).collect()}
+    assert out["t1"]["is_new_device_for_account"] is True
+    assert out["t2"]["is_new_device_for_account"] is True
+
+
+def test_new_device_leaves_null_device_rows_unflagged(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", None, "t1", "2024-01-01 00:00:00"),  # card-present txn, no device_id
+        ],
+        ["account_id", "device_id", "transaction_id", "transaction_ts"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_new_device_for_account_feature(df).collect()}
+    assert out["t1"]["is_new_device_for_account"] is False
+    assert out["t1"]["account_device_txn_seq"] is None
 
 
 def test_round_amount_flags_round_dollar_values(spark):
