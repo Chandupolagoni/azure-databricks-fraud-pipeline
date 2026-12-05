@@ -16,6 +16,7 @@ from transformations.fraud_features import (  # noqa: E402
     add_first_time_merchant_feature,
     add_geo_velocity_feature,
     add_merchant_risk_score,
+    add_night_transaction_feature,
     add_round_amount_feature,
 )
 
@@ -148,3 +149,37 @@ def test_round_amount_rate_reflects_trailing_window(spark):
     out = {row["transaction_id"]: row for row in add_round_amount_feature(df).collect()}
     # By t3, 2 of the 3 trailing-window transactions were round amounts.
     assert abs(out["t3"]["round_amount_rate_7d"] - (2 / 3)) < 1e-9
+
+
+def test_night_transaction_flags_overnight_hour(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 02:30:00", 25.00),
+            ("a1", "t2", "2024-01-01 14:00:00", 25.00),
+            ("a1", "t3", "2024-01-01 05:00:00", 25.00),
+            ("a1", "t4", "2024-01-01 06:00:00", 25.00),
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "amount"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_night_transaction_feature(df).collect()}
+    assert out["t1"]["is_night_transaction"] is True
+    assert out["t2"]["is_night_transaction"] is False
+    # NIGHT_HOUR_END (5) is inclusive.
+    assert out["t3"]["is_night_transaction"] is True
+    assert out["t4"]["is_night_transaction"] is False
+
+
+def test_night_transaction_rate_reflects_trailing_window(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 02:00:00", 25.00),
+            ("a1", "t2", "2024-01-01 03:00:00", 25.00),
+            ("a1", "t3", "2024-01-01 14:00:00", 25.00),
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "amount"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_night_transaction_feature(df).collect()}
+    # By t3, 2 of the 3 trailing-window transactions were overnight.
+    assert abs(out["t3"]["night_transaction_rate_7d"] - (2 / 3)) < 1e-9

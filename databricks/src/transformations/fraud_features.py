@@ -13,6 +13,13 @@ from pyspark.sql.window import Window
 # outlier for its own account (see add_amount_deviation_feature below).
 OUTLIER_ZSCORE_THRESHOLD = 3.0
 
+# Local-hour bounds (inclusive) considered "overnight" for add_night_transaction_feature
+# below. 1am-5am is a conservative window where genuine cardholder-present activity is at
+# its lowest across retail/e-commerce traffic patterns, while still leaving late-evening
+# and early-morning commute hours unflagged.
+NIGHT_HOUR_START = 1
+NIGHT_HOUR_END = 5
+
 
 def add_transaction_velocity_features(df: DataFrame) -> DataFrame:
     """Count and sum of transactions per account over trailing 1h/24h windows."""
@@ -171,6 +178,33 @@ def add_round_amount_feature(df: DataFrame) -> DataFrame:
     )
 
 
+def add_night_transaction_feature(df: DataFrame) -> DataFrame:
+    """Flags transactions in a low-activity overnight window and each account's trailing rate.
+
+    None of the features above look at *when in the day* a transaction happens. A stolen card
+    is frequently tested or drained outside the cardholder's normal waking hours, when a
+    legitimate accountholder is unlikely to be transacting and fraud-ops/support staffing is
+    thinnest -- but a single overnight transaction is extremely weak on its own (shift workers,
+    travelers, and insomniac online shoppers are all real and legitimate). As with
+    add_round_amount_feature, the stronger signal is the trailing *rate*: an account that
+    normally never transacts overnight suddenly doing so repeatedly in a short window is a much
+    better indicator than any one such transaction in isolation.
+    """
+    account_window_7d = (
+        Window.partitionBy("account_id")
+        .orderBy(F.col("transaction_ts").cast("long"))
+        .rangeBetween(-7 * 86400, 0)
+    )
+
+    return df.withColumn(
+        "is_night_transaction",
+        F.hour("transaction_ts").between(NIGHT_HOUR_START, NIGHT_HOUR_END),
+    ).withColumn(
+        "night_transaction_rate_7d",
+        F.avg(F.col("is_night_transaction").cast("double")).over(account_window_7d),
+    )
+
+
 def build_fraud_feature_set(df: DataFrame, merchant_risk_lookup: DataFrame) -> DataFrame:
     df = add_transaction_velocity_features(df)
     df = add_geo_velocity_feature(df)
@@ -179,4 +213,5 @@ def build_fraud_feature_set(df: DataFrame, merchant_risk_lookup: DataFrame) -> D
     df = add_first_time_merchant_feature(df)
     df = add_merchant_risk_score(df, merchant_risk_lookup)
     df = add_round_amount_feature(df)
+    df = add_night_transaction_feature(df)
     return df

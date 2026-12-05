@@ -31,6 +31,8 @@
 | is_first_time_merchant | boolean | `True` when this is the account's first-ever transaction with this merchant (`account_merchant_txn_seq == 1`) |
 | is_round_amount | boolean | `True` when the amount is a positive multiple of 50 with no cents (e.g. $100.00, $500.00) -- a structuring/card-testing signal |
 | round_amount_rate_7d | float | Trailing 7-day fraction of this account's transactions flagged `is_round_amount` |
+| is_night_transaction | boolean | `True` when the transaction's local hour falls in the overnight window (`NIGHT_HOUR_START`-`NIGHT_HOUR_END`, 1am-5am) |
+| night_transaction_rate_7d | float | Trailing 7-day fraction of this account's transactions flagged `is_night_transaction` |
 
 ## Snowflake: `MARTS.FCT_TRANSACTIONS`, `MARTS.FRAUD_RISK_SCORES`
 
