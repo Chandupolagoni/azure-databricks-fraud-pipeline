@@ -7,7 +7,7 @@
 
 ## Training data
 - Source: Gold `fraud_features` table (`databricks/notebooks/04_feature_engineering.py`), joined with historical confirmed-fraud outcomes
-- Features: transaction velocity (1h/24h), impossible-travel geo signal, device-reuse count, merchant category risk score — see `ml/src/feature_store.py::FEATURE_COLUMNS`
+- Features: transaction velocity (1h/24h), impossible-travel geo signal, per-account amount-deviation outlier flag, device-reuse count, merchant category risk score — see `ml/src/feature_store.py::FEATURE_COLUMNS`
 - Label: `is_fraud` — confirmed chargebacks/fraud-ops case outcomes, joined on `transaction_id`
 - Class balance: heavily imbalanced (fraud is a low base-rate event); evaluated on AUC-PR rather than accuracy/AUC-ROC alone
 

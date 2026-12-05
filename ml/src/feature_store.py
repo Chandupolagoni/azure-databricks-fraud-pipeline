@@ -11,6 +11,7 @@ FEATURE_COLUMNS = [
     "txn_count_24h",
     "txn_amount_sum_24h",
     "is_impossible_travel",
+    "is_amount_outlier",
     "distinct_accounts_per_device_24h",
     "merchant_risk_score",
 ]
@@ -49,6 +50,7 @@ def make_synthetic_training_frame(n_rows: int = 5000, seed: int = 42) -> pd.Data
             "txn_count_24h": rng.poisson(12, n_rows),
             "txn_amount_sum_24h": rng.exponential(900, n_rows),
             "is_impossible_travel": rng.random(n_rows) < 0.02,
+            "is_amount_outlier": rng.random(n_rows) < 0.03,
             "distinct_accounts_per_device_24h": rng.poisson(1, n_rows) + 1,
             "merchant_risk_score": rng.beta(2, 5, n_rows),
         }
@@ -56,9 +58,10 @@ def make_synthetic_training_frame(n_rows: int = 5000, seed: int = 42) -> pd.Data
 
     # Synthetic fraud label correlated with risk signals, with base-rate noise.
     fraud_score = (
-        0.4 * df["is_impossible_travel"].astype(float)
-        + 0.3 * (df["distinct_accounts_per_device_24h"] > 3).astype(float)
-        + 0.3 * df["merchant_risk_score"]
+        0.3 * df["is_impossible_travel"].astype(float)
+        + 0.2 * df["is_amount_outlier"].astype(float)
+        + 0.25 * (df["distinct_accounts_per_device_24h"] > 3).astype(float)
+        + 0.25 * df["merchant_risk_score"]
         + rng.normal(0, 0.1, n_rows)
     )
     df[LABEL_COLUMN] = (fraud_score > fraud_score.quantile(0.97)).astype(int)
