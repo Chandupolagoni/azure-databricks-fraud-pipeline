@@ -4,6 +4,23 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-04 — New-device-for-account fraud feature
+
+- Added `add_new_device_for_account_feature` to `databricks/src/transformations/fraud_features.py`:
+  a per-(account_id, device_id) cumulative count (`account_device_txn_seq`) and
+  `is_new_device_for_account` flag, shaped like `add_first_time_merchant_feature` but applied to
+  `device_id` instead of `merchant_id`. `add_device_reuse_feature` already looks at a device from
+  the device's own perspective (how many distinct accounts share it); this adds the account's
+  perspective (has this account ever transacted from this device before), which is the signal
+  that actually fires on a straightforward account-takeover from a new device with no sharing
+  involved. Rows with a null `device_id` (`card-present`/`card-not-present`/`atm` channels) are
+  left unflagged rather than counted as new, and the feature is wired into
+  `build_fraud_feature_set`
+- Added `tests/test_fraud_features.py` coverage for the first-pairing-flags-true /
+  repeat-pairing-flags-false behavior, independent tracking across accounts sharing a device, and
+  the null-`device_id` no-op case
+- Documented the two new Gold columns in `docs/data_dictionary.md`
+
 ## 2026-12-01 — Round-dollar-amount structuring feature
 
 - Added `add_round_amount_feature` to `databricks/src/transformations/fraud_features.py`:
