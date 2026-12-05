@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-05 — Overnight transaction feature
+
+- Added `add_night_transaction_feature` to `databricks/src/transformations/fraud_features.py`:
+  flags transactions whose local hour falls in a configurable overnight window
+  (`NIGHT_HOUR_START`/`NIGHT_HOUR_END`, 1am-5am) as `is_night_transaction`, and computes each
+  account's trailing 7-day rate of such transactions (`night_transaction_rate_7d`). None of the
+  existing features look at *when in the day* a transaction happens -- a single overnight
+  transaction is weak on its own (shift workers, travelers, late-night shoppers), but a sudden
+  run of several on an account that normally never transacts overnight is a much stronger
+  signal, mirroring the trailing-rate approach already used by `add_round_amount_feature`.
+  Wired into `build_fraud_feature_set` after `add_round_amount_feature`.
+- Documented both new columns in `docs/data_dictionary.md`'s `fraud_features` table.
+- Added `tests/test_fraud_features.py::test_night_transaction_flags_overnight_hour` and
+  `::test_night_transaction_rate_reflects_trailing_window` covering the hour-bound flag (including
+  the inclusive `NIGHT_HOUR_END` boundary) and the trailing-window rate computation.
+
 ## 2026-12-04 — New-device-for-account fraud feature
 
 - Added `add_new_device_for_account_feature` to `databricks/src/transformations/fraud_features.py`:

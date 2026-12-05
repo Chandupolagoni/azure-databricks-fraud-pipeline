@@ -33,6 +33,8 @@
 | round_amount_rate_7d | float | Trailing 7-day fraction of this account's transactions flagged `is_round_amount` |
 | account_device_txn_seq | number | Cumulative count of this account's transactions from this specific device, including the current one (`NULL` when `device_id` is null) |
 | is_new_device_for_account | boolean | `True` when this is the account's first-ever transaction from this device (`account_device_txn_seq == 1`); always `False` when `device_id` is null |
+| is_night_transaction | boolean | `True` when the transaction's local hour falls in the overnight window (`NIGHT_HOUR_START`-`NIGHT_HOUR_END`, 1am-5am) |
+| night_transaction_rate_7d | float | Trailing 7-day fraction of this account's transactions flagged `is_night_transaction` |
 
 ## Snowflake: `MARTS.FCT_TRANSACTIONS`, `MARTS.FRAUD_RISK_SCORES`
 
