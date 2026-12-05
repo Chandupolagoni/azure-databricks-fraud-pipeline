@@ -47,6 +47,28 @@ All notable changes to this project are documented here. Dates are the week the 
   `::test_round_amount_rate_reflects_trailing_window` covering the flag and the trailing-window
   rate computation.
 
+## 2026-12-01 — Key Vault access-denied spike alert
+
+- Added a new `azurerm_monitor_scheduled_query_rules_alert_v2.key_vault_access_denied` resource
+  to `terraform/modules/monitoring/main.tf`, scoped to the same Log Analytics workspace as the
+  existing mass-blob-delete/ADF-pipeline-failure/Databricks-job-failure alerts, querying the
+  `key_vault` diagnostic setting's `AuditEvent` logs for `ResultType != "Success"` rows. The
+  secret access review bullet in `docs/runbook.md`'s Daily operation section only surfaced a
+  denied Key Vault call when someone went looking for it in the Log Analytics workspace --
+  this pages the shared `data_alerts` action group in near-real-time instead, the same way the
+  other three alerts already do for their own resources.
+- Unlike `adf_pipeline_failure_alert_threshold`/`databricks_job_failure_alert_threshold`
+  (default `0`, first failure pages), the new `key_vault_access_denied_alert_threshold`
+  defaults to `5` within a 15-minute window (`key_vault_access_denied_alert_window_minutes`) --
+  an occasional denied call (a redeployed app still holding a stale access policy, a typo'd
+  secret name) happens during normal operation and shouldn't page on its own, only a
+  genuine spike should. Dev loosens this further to `15` to match
+  `adf_pipeline_failure_alert_threshold`'s reasoning: dev's shared service principal
+  credentials rotate more often and test fixtures occasionally hit a stale policy.
+- Wired both new variables through `terraform/variables.tf` and `module "monitoring"` in
+  `terraform/main.tf`, matching the existing ADF/Databricks failure-alert variables' pattern.
+- Added a Daily operation review bullet and a Common incidents row to `docs/runbook.md`.
+
 ## 2026-11-30 — Retry policy on raw-zone copy activity
 
 - Added a `policy` block (`retry: 3`, `retryIntervalInSeconds: 30`, `timeout: 0.12:00:00`) to
