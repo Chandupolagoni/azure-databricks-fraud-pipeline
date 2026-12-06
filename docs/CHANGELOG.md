@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-05 — ADLS storage-capacity warning alert
+
+- Added `azurerm_monitor_metric_alert.storage_capacity_warning` to `terraform/modules/monitoring/main.tf`:
+  watches the ADLS storage account's platform `UsedCapacity` metric (6-hour averaging window, since
+  capacity growth from daily batch ingestion is a slow trend, not a spike to catch fast) and pages the
+  module's existing `data_alerts` action group when it clears `storage_capacity_alert_threshold_bytes`.
+  Unlike the module's existing log-based alerts (mass blob delete, ADF pipeline failure, Databricks job
+  failure, Key Vault access denied), which all watch for something going wrong in near-real-time, this is
+  a capacity-planning signal that nothing in the module previously covered -- a financial platform
+  ingesting daily transaction files indefinitely can otherwise creep toward its account's practical
+  ceiling unnoticed until writes start erroring
+- Added `storage_capacity_alert_threshold_bytes` to `terraform/modules/monitoring/variables.tf` and
+  `terraform/variables.tf` (default 10 TiB), wired through `terraform/main.tf`; overridden to 100 GiB in
+  `terraform/environments/dev.tfvars` so the alert is actually exercisable against dev's much smaller
+  synthetic data volume instead of sitting unreachable at the prod-scale default
+- Documented the new alert in `docs/runbook.md`'s Daily operation section and added a Common incidents row
+  for a not-firing alert
+
 ## 2026-12-05 — Overnight transaction feature
 
 - Added `add_night_transaction_feature` to `databricks/src/transformations/fraud_features.py`:

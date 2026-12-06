@@ -94,3 +94,9 @@ variable "key_vault_access_denied_alert_window_minutes" {
   type        = number
   default     = 15
 }
+
+variable "storage_capacity_alert_threshold_bytes" {
+  description = "ADLS storage account UsedCapacity (bytes, averaged over a 6-hour window) above which the storage-capacity-warning alert fires. Defaults to 10 TiB as a starting capacity-planning ceiling -- unlike the other alert thresholds in this module, this one should be set from the environment's actual ingestion volume and retention/tiering expectations rather than left at the default in a real deployment."
+  type        = number
+  default     = 10995116277760 # 10 TiB
+}

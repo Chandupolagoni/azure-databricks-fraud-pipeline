@@ -40,3 +40,9 @@ tags = {
   environment = "dev"
   cost_center = "risk-analytics"
 }
+
+# Dev's synthetic data generator writes much smaller daily volumes than prod ever would,
+# so a much lower ceiling is actually useful here as a sanity check that the alert itself
+# fires correctly, rather than leaving it at the 10 TiB prod-scale default where it would
+# never trip in dev
+storage_capacity_alert_threshold_bytes = 107374182400 # 100 GiB

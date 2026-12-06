@@ -351,3 +351,43 @@ resource "azurerm_monitor_scheduled_query_rules_alert_v2" "key_vault_access_deni
   enabled      = true
   tags         = var.tags
 }
+
+# Metric alert on the ADLS storage account's UsedCapacity metric. The log-based alerts
+# above (mass_blob_delete, adf_pipeline_failure, databricks_job_failure,
+# key_vault_access_denied) all watch for something going *wrong* in near-real-time; this one
+# instead watches a slow-moving capacity-planning signal that none of them cover -- for a
+# financial platform ingesting daily transaction/core-banking files indefinitely, an account
+# creeping toward its practical capacity ceiling fails silently (writes start erroring, or
+# ADF/Databricks jobs start timing out against a throttled account) unless someone is
+# checking storage metrics by hand. UsedCapacity is a platform metric (no diagnostic setting
+# required, unlike the log-based alerts above), so this only needs the storage account's
+# resource ID as its scope.
+resource "azurerm_monitor_metric_alert" "storage_capacity_warning" {
+  name                = "alert-${var.name_prefix}-storage-capacity-warning"
+  resource_group_name = var.resource_group_name
+  scopes              = [var.storage_account_id]
+  severity            = 2
+
+  # UsedCapacity only emits a data point once an hour, and capacity growth from daily batch
+  # ingestion is inherently a slow trend -- a short window would just chase that metric's own
+  # emission cadence instead of giving a stable read, so this uses the longest window size
+  # azurerm_monitor_metric_alert supports rather than the 5/15-minute windows the log-based
+  # alerts above use for fast-moving failure signals.
+  frequency   = "PT1H"
+  window_size = "PT6H"
+
+  criteria {
+    metric_namespace = "Microsoft.Storage/storageAccounts"
+    metric_name      = "UsedCapacity"
+    aggregation      = "Average"
+    operator         = "GreaterThan"
+    threshold        = var.storage_capacity_alert_threshold_bytes
+  }
+
+  action {
+    action_group_id = azurerm_monitor_action_group.data_alerts.id
+  }
+
+  description = "ADLS storage account used capacity exceeded ${var.storage_capacity_alert_threshold_bytes} bytes (averaged over a 6-hour window) -- a capacity-planning warning, not a failure alert; review the lifecycle management policy's tiering/retention settings or request a quota increase before the account approaches its practical ceiling."
+  tags        = var.tags
+}
