@@ -57,8 +57,8 @@ module "monitoring" {
   adf_pipeline_failure_alert_window_minutes    = var.adf_pipeline_failure_alert_window_minutes
   databricks_job_failure_alert_threshold       = var.databricks_job_failure_alert_threshold
   databricks_job_failure_alert_window_minutes  = var.databricks_job_failure_alert_window_minutes
-  key_vault_access_denied_alert_threshold       = var.key_vault_access_denied_alert_threshold
-  key_vault_access_denied_alert_window_minutes   = var.key_vault_access_denied_alert_window_minutes
+  key_vault_access_denied_alert_threshold      = var.key_vault_access_denied_alert_threshold
+  key_vault_access_denied_alert_window_minutes = var.key_vault_access_denied_alert_window_minutes
   storage_capacity_alert_threshold_bytes       = var.storage_capacity_alert_threshold_bytes
   alert_notification_emails                    = var.alert_notification_emails
   tags                                         = var.tags
