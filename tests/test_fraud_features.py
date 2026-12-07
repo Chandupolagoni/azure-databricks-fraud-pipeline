@@ -19,6 +19,7 @@ from transformations.fraud_features import (  # noqa: E402
     add_new_device_for_account_feature,
     add_night_transaction_feature,
     add_round_amount_feature,
+    add_transaction_velocity_features,
 )
 
 
@@ -227,3 +228,54 @@ def test_night_transaction_rate_reflects_trailing_window(spark):
     out = {row["transaction_id"]: row for row in add_night_transaction_feature(df).collect()}
     # By t3, 2 of the 3 trailing-window transactions were overnight.
     assert abs(out["t3"]["night_transaction_rate_7d"] - (2 / 3)) < 1e-9
+
+
+def test_transaction_velocity_counts_and_sums_trailing_1h_window(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 10:00:00", 10.0),
+            ("a1", "t2", "2024-01-01 10:30:00", 20.0),  # 30 min after t1 -> inside 1h window
+            ("a1", "t3", "2024-01-01 12:00:00", 30.0),  # 90 min after t1 -> outside 1h window
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "amount"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_transaction_velocity_features(df).collect()}
+    assert out["t2"]["txn_count_1h"] == 2
+    assert out["t2"]["txn_amount_sum_1h"] == 30.0
+    # t3 only sees itself in the trailing 1h window -- t1/t2 have already aged out.
+    assert out["t3"]["txn_count_1h"] == 1
+    assert out["t3"]["txn_amount_sum_1h"] == 30.0
+
+
+def test_transaction_velocity_24h_window_is_wider_than_1h(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 00:00:00", 10.0),
+            ("a1", "t2", "2024-01-01 12:00:00", 20.0),  # 12h after t1 -> outside 1h, inside 24h
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "amount"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_transaction_velocity_features(df).collect()}
+    assert out["t2"]["txn_count_1h"] == 1
+    assert out["t2"]["txn_amount_sum_1h"] == 20.0
+    assert out["t2"]["txn_count_24h"] == 2
+    assert out["t2"]["txn_amount_sum_24h"] == 30.0
+
+
+def test_transaction_velocity_tracks_separate_accounts_independently(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 10:00:00", 10.0),
+            ("a1", "t2", "2024-01-01 10:15:00", 10.0),
+            ("a2", "t3", "2024-01-01 10:15:00", 999.0),
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "amount"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_transaction_velocity_features(df).collect()}
+    assert out["t2"]["txn_count_1h"] == 2
+    # a2's single transaction must not be inflated by a1's activity in the same window.
+    assert out["t3"]["txn_count_1h"] == 1
+    assert out["t3"]["txn_amount_sum_1h"] == 999.0
