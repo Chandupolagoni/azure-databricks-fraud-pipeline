@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-06 — Direct unit tests for the trailing-window transaction velocity features
+
+- Added `tests/test_fraud_features.py` coverage for `add_transaction_velocity_features`
+  (`txn_count_1h`/`txn_amount_sum_1h`/`txn_count_24h`/`txn_amount_sum_24h`), the first feature
+  function in `build_fraud_feature_set`'s pipeline and, until now, the only one in that module
+  without direct test coverage -- every downstream feature (geo-velocity, device reuse, amount
+  deviation, etc.) already had dedicated tests, but the trailing 1h/24h velocity window logic
+  itself was only being exercised indirectly through whichever other tests happened to build a
+  `DataFrame` with multiple rows per account
+- New cases cover: counting/summing within the trailing 1h window and confirming a transaction
+  older than 1h correctly ages out of it, the wider 24h window picking up a transaction the 1h
+  window misses, and that the per-account partitioning keeps one account's velocity figures from
+  leaking into another account's count/sum on the same window boundary
+
 ## 2026-12-05 — ADLS storage-capacity warning alert
 
 - Added `azurerm_monitor_metric_alert.storage_capacity_warning` to `terraform/modules/monitoring/main.tf`:
