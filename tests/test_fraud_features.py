@@ -12,6 +12,7 @@ from pyspark.sql import functions as F  # noqa: E402
 
 from transformations.fraud_features import (  # noqa: E402
     add_amount_deviation_feature,
+    add_currency_diversity_feature,
     add_device_reuse_feature,
     add_first_time_merchant_feature,
     add_geo_velocity_feature,
@@ -279,3 +280,35 @@ def test_transaction_velocity_tracks_separate_accounts_independently(spark):
     # a2's single transaction must not be inflated by a1's activity in the same window.
     assert out["t3"]["txn_count_1h"] == 1
     assert out["t3"]["txn_amount_sum_1h"] == 999.0
+
+def test_currency_diversity_flags_wide_spread_in_window(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 00:00:00", "USD"),
+            ("a1", "t2", "2024-01-01 02:00:00", "EUR"),
+            ("a1", "t3", "2024-01-01 04:00:00", "GBP"),  # 3rd distinct currency within 24h
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "currency"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_currency_diversity_feature(df).collect()}
+    assert out["t3"]["distinct_currencies_24h"] == 3
+    assert out["t3"]["is_multi_currency_24h"] is True
+    # Only one currency seen so far at t1 -- not flagged.
+    assert out["t1"]["is_multi_currency_24h"] is False
+
+
+def test_currency_diversity_does_not_flag_single_currency_activity(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 00:00:00", "USD"),
+            ("a1", "t2", "2024-01-01 02:00:00", "USD"),
+            ("a1", "t3", "2024-01-01 04:00:00", "USD"),
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "currency"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {row["transaction_id"]: row for row in add_currency_diversity_feature(df).collect()}
+    assert out["t3"]["distinct_currencies_24h"] == 1
+    assert out["t3"]["is_multi_currency_24h"] is False
+

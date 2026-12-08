@@ -36,6 +36,8 @@
 | is_new_device_for_account | boolean | `True` when this is the account's first-ever transaction from this device (`account_device_txn_seq == 1`); always `False` when `device_id` is null |
 | is_night_transaction | boolean | `True` when the transaction's local hour falls in the overnight window (`NIGHT_HOUR_START`-`NIGHT_HOUR_END`, 1am-5am) |
 | night_transaction_rate_7d | float | Trailing 7-day fraction of this account's transactions flagged `is_night_transaction` |
+| distinct_currencies_24h | number | Count of distinct `currency` values this account has transacted in over the trailing 24h |
+| is_multi_currency_24h | boolean | `True` when `distinct_currencies_24h` is at or above `MULTI_CURRENCY_THRESHOLD` (3) |
 
 ## Snowflake: `MARTS.FCT_TRANSACTIONS`, `MARTS.FRAUD_RISK_SCORES`
 

@@ -20,6 +20,12 @@ OUTLIER_ZSCORE_THRESHOLD = 3.0
 NIGHT_HOUR_START = 1
 NIGHT_HOUR_END = 5
 
+# Minimum trailing-24h distinct-currency count flagged by add_currency_diversity_feature
+# below. Legitimate single-currency spending is the overwhelming norm; two currencies in a
+# day is unremarkable for a traveling or cross-border cardholder, so the threshold is set one
+# above that rather than firing on the first sign of any cross-border activity at all.
+MULTI_CURRENCY_THRESHOLD = 3
+
 
 def add_transaction_velocity_features(df: DataFrame) -> DataFrame:
     """Count and sum of transactions per account over trailing 1h/24h windows."""
@@ -237,6 +243,35 @@ def add_night_transaction_feature(df: DataFrame) -> DataFrame:
     )
 
 
+def add_currency_diversity_feature(df: DataFrame) -> DataFrame:
+    """Flags an account transacting in an unusually wide spread of currencies in a short window.
+
+    `add_geo_velocity_feature` already looks at cross-border activity, but only between two
+    *consecutive* transactions -- a pattern that spreads authorizations across several
+    currencies in parallel, interleaved with the account's own legitimate activity, can dodge
+    that consecutive-pair check entirely, since no single adjacent pair needs to show a
+    country change for the account's overall currency footprint to be unusual. This instead
+    counts the trailing 24h distinct `currency` values per account directly, with no ordering
+    assumption, and flags accounts at or above MULTI_CURRENCY_THRESHOLD -- legitimate accounts
+    overwhelmingly transact in one currency, occasionally two for a traveling or cross-border
+    cardholder, so three or more distinct currencies within a day is already an unusual spread
+    worth a look.
+    """
+    account_window_24h = (
+        Window.partitionBy("account_id")
+        .orderBy(F.col("transaction_ts").cast("long"))
+        .rangeBetween(-86400, 0)
+    )
+
+    return df.withColumn(
+        "distinct_currencies_24h",
+        F.approx_count_distinct("currency").over(account_window_24h),
+    ).withColumn(
+        "is_multi_currency_24h",
+        F.col("distinct_currencies_24h") >= MULTI_CURRENCY_THRESHOLD,
+    )
+
+
 def build_fraud_feature_set(df: DataFrame, merchant_risk_lookup: DataFrame) -> DataFrame:
     df = add_transaction_velocity_features(df)
     df = add_geo_velocity_feature(df)
@@ -247,4 +282,5 @@ def build_fraud_feature_set(df: DataFrame, merchant_risk_lookup: DataFrame) -> D
     df = add_merchant_risk_score(df, merchant_risk_lookup)
     df = add_round_amount_feature(df)
     df = add_night_transaction_feature(df)
+    df = add_currency_diversity_feature(df)
     return df
