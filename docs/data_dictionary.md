@@ -193,6 +193,28 @@ trailing 7 days. See DDL in `snowflake/ddl/13_create_dormant_account_reactivatio
 sorted by `dormant_days` then `reactivation_amount` -- see `docs/runbook.md`'s Daily operation
 section.
 
+## Snowflake: `MARTS.VW_CURRENCY_DIVERSITY_WATCHLIST`, `MARTS.VW_CURRENCY_DIVERSITY_TRIAGE_QUEUE`
+
+Fraud-ops-queryable counterpart to the Databricks `add_currency_diversity_feature` model
+feature (2026-12-08) -- flags an account transacting in 3+ distinct currencies in the
+trailing 24h, with no ordering assumption between transactions (unlike the impossible-travel
+view below, which only looks at consecutive pairs). See DDL in
+`snowflake/ddl/15_create_currency_diversity_watchlist.sql`.
+
+| Column | Type | Description |
+|---|---|---|
+| account_id | string | The account being evaluated |
+| distinct_currencies_24h | number | Distinct `currency` values across the trailing 24h |
+| txn_count_24h | number | Transaction count across the trailing 24h |
+| txn_volume_24h | decimal | Summed transaction amount across the trailing 24h |
+| last_transaction_ts | timestamp | Most recent transaction in the window |
+| currencies_seen | array | The distinct currency codes themselves, sorted |
+| currency_diversity_tier | string | `ELEVATED` (>=3 currencies) or `HIGH` (>=5 currencies) |
+
+`VW_CURRENCY_DIVERSITY_TRIAGE_QUEUE` is the watchlist filtered to `HIGH`, sorted by
+`distinct_currencies_24h` then `txn_volume_24h`, both descending -- see `docs/runbook.md`'s
+Daily operation section.
+
 ## Snowflake: `MARTS.VW_IMPOSSIBLE_TRAVEL_WATCHLIST`, `MARTS.VW_IMPOSSIBLE_TRAVEL_TRIAGE_QUEUE`
 
 Flags a transaction whose `country_code` differs from the same account's immediately
