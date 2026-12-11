@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-08 — Currency-diversity fraud feature
+
+- Added `add_currency_diversity_feature` to `databricks/src/transformations/fraud_features.py`:
+  a trailing 24h distinct-currency count per account (`distinct_currencies_24h`) and an
+  `is_multi_currency_24h` flag at or above the new `MULTI_CURRENCY_THRESHOLD` (3).
+  `add_geo_velocity_feature` already looks at cross-border activity, but only between two
+  *consecutive* transactions -- authorizations spread across several currencies in parallel,
+  interleaved with the account's own legitimate activity, can dodge that consecutive-pair check
+  entirely. This instead counts distinct `currency` values directly over the window, with no
+  ordering assumption. Wired into `build_fraud_feature_set` after `add_night_transaction_feature`.
+- Documented both new columns in `docs/data_dictionary.md`'s `fraud_features` table.
+- Added `tests/test_fraud_features.py::test_currency_diversity_flags_wide_spread_in_window` and
+  `::test_currency_diversity_does_not_flag_single_currency_activity` covering the threshold flag
+  and the single-currency no-op case.
+
 ## 2026-12-06 — Direct unit tests for the trailing-window transaction velocity features
 
 - Added `tests/test_fraud_features.py` coverage for `add_transaction_velocity_features`
