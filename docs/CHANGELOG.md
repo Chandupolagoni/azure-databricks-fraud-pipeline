@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-11 — Currency-diversity watchlist view
+
+- Added `snowflake/ddl/15_create_currency_diversity_watchlist.sql`:
+  `VW_CURRENCY_DIVERSITY_WATCHLIST` flags an account transacting in 3+ distinct currencies
+  in the trailing 24h, recomputed directly off `FCT_TRANSACTIONS` -- the fraud-ops-queryable
+  counterpart to the Databricks `add_currency_diversity_feature` model feature added
+  2026-12-08, which lands the same signal in the Gold feature table for the model but left
+  fraud-ops with no way to query it ad hoc, unlike every other behavioral signal (velocity,
+  card-testing, dormancy, impossible-travel), which already has its own MARTS watchlist.
+  `VW_CURRENCY_DIVERSITY_TRIAGE_QUEUE` filters to the `HIGH` tier (>=5 currencies), sorted by
+  `distinct_currencies_24h` then `txn_volume_24h`.
+- Documented both views in `docs/data_dictionary.md` and added a Daily operation bullet in
+  `docs/runbook.md`.
+
 ## 2026-12-08 — Currency-diversity fraud feature
 
 - Added `add_currency_diversity_feature` to `databricks/src/transformations/fraud_features.py`:
