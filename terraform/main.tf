@@ -60,6 +60,7 @@ module "monitoring" {
   key_vault_access_denied_alert_threshold      = var.key_vault_access_denied_alert_threshold
   key_vault_access_denied_alert_window_minutes = var.key_vault_access_denied_alert_window_minutes
   storage_capacity_alert_threshold_bytes       = var.storage_capacity_alert_threshold_bytes
+  storage_availability_alert_threshold_percent = var.storage_availability_alert_threshold_percent
   alert_notification_emails                    = var.alert_notification_emails
   tags                                         = var.tags
 }

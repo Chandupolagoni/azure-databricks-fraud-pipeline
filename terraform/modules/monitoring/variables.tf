@@ -100,3 +100,9 @@ variable "storage_capacity_alert_threshold_bytes" {
   type        = number
   default     = 10995116277760 # 10 TiB
 }
+
+variable "storage_availability_alert_threshold_percent" {
+  description = "ADLS storage account Availability metric (percent, averaged over a 15-minute window) below which the storage-availability-warning alert fires. Defaults to 99 -- Availability already excludes client-side errors the account isn't responsible for, so a sustained dip below this reflects the account's own read/write success rate degrading, unlike storage_capacity_alert_threshold_bytes above which is a planning signal rather than a failure one."
+  type        = number
+  default     = 99
+}
