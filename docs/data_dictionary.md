@@ -215,6 +215,29 @@ view below, which only looks at consecutive pairs). See DDL in
 `distinct_currencies_24h` then `txn_volume_24h`, both descending -- see `docs/runbook.md`'s
 Daily operation section.
 
+## Snowflake: `MARTS.VW_ROUND_AMOUNT_STRUCTURING_WATCHLIST`, `MARTS.VW_ROUND_AMOUNT_STRUCTURING_TRIAGE_QUEUE`
+
+Fraud-ops-queryable counterpart to the Databricks `add_round_amount_feature` model feature --
+flags an account running a trailing 7-day burst of round-dollar transactions (exact multiples
+of $50, no cents), the classic structuring / card-testing amount pattern. Unlike the
+velocity/card-testing/dormancy/travel/currency views above, this is the only one that looks at
+the *shape* of the amount itself rather than how much, how often, how long since, or where
+from. See DDL in `snowflake/ddl/16_create_round_amount_structuring_watchlist.sql`.
+
+| Column | Type | Description |
+|---|---|---|
+| account_id | string | The account being evaluated |
+| txn_count_7d | number | Total transaction count across the trailing 7 days |
+| round_amount_count_7d | number | Count of round-dollar ($50-multiple, no cents) transactions in the window |
+| round_amount_rate_7d | decimal | `round_amount_count_7d` / `txn_count_7d` |
+| last_round_amount_ts | timestamp | Most recent round-dollar transaction, if any |
+| last_transaction_ts | timestamp | Most recent transaction of any kind |
+| structuring_risk_tier | string | `NORMAL`, `ELEVATED` (>=3 round txns, >=30% rate), or `HIGH` (>=5 round txns, >=50% rate) |
+
+`VW_ROUND_AMOUNT_STRUCTURING_TRIAGE_QUEUE` is the watchlist filtered to `ELEVATED`/`HIGH`,
+sorted by `round_amount_count_7d` then `round_amount_rate_7d`, both descending -- see
+`docs/runbook.md`'s Daily operation section.
+
 ## Snowflake: `MARTS.VW_IMPOSSIBLE_TRAVEL_WATCHLIST`, `MARTS.VW_IMPOSSIBLE_TRAVEL_TRIAGE_QUEUE`
 
 Flags a transaction whose `country_code` differs from the same account's immediately

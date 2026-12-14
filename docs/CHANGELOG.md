@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-14 — Round-amount structuring watchlist view
+
+- Added `snowflake/ddl/16_create_round_amount_structuring_watchlist.sql`:
+  `VW_ROUND_AMOUNT_STRUCTURING_WATCHLIST` flags an account running a trailing 7-day burst
+  of round-dollar ($50-multiple, no-cents) transactions -- the fraud-ops-queryable
+  counterpart to the Databricks `add_round_amount_feature` model feature, which lands the
+  same signal in the Gold feature table for the model but left fraud-ops with no way to
+  query it ad hoc, unlike every other behavioral signal (velocity, card-testing, dormancy,
+  impossible-travel, currency-diversity), which already has its own MARTS watchlist.
+  `VW_ROUND_AMOUNT_STRUCTURING_TRIAGE_QUEUE` filters to `ELEVATED`/`HIGH` risk tiers, sorted
+  by `round_amount_count_7d` then `round_amount_rate_7d`.
+- Documented both views in `docs/data_dictionary.md` and added a Daily operation bullet in
+  `docs/runbook.md`.
+
 ## 2026-12-11 — ADLS storage-availability warning alert
 
 - Added `azurerm_monitor_metric_alert.storage_availability_warning` to
