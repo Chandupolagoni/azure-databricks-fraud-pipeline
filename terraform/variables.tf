@@ -152,3 +152,9 @@ variable "storage_capacity_alert_threshold_bytes" {
   type        = number
   default     = 10995116277760 # 10 TiB
 }
+
+variable "storage_availability_alert_threshold_percent" {
+  description = "ADLS storage account Availability metric (percent, averaged over a 15-minute window) below which the storage-availability-warning alert fires (modules/monitoring). Defaults to 99 -- Availability already nets out client-side errors the account isn't responsible for (bad requests, auth failures), so a sustained dip below 99% over 15 minutes reflects the account's own read/write success rate degrading, which every daily ingestion job and Databricks/Snowflake read downstream depends on."
+  type        = number
+  default     = 99
+}

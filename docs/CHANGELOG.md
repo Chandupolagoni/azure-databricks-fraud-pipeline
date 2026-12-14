@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-11 — ADLS storage-availability warning alert
+
+- Added `azurerm_monitor_metric_alert.storage_availability_warning` to
+  `terraform/modules/monitoring/main.tf`: watches the ADLS storage account's platform
+  `Availability` metric (15-minute averaging window) and pages the module's existing
+  `data_alerts` action group when it drops below `storage_availability_alert_threshold_percent`
+  (default 99%). The module's existing storage-side alert, `storage_capacity_warning`, is a
+  slow-moving capacity-planning signal over a 6-hour window; none of the module's alerts
+  previously covered the account's own read/write success rate degrading, which every daily
+  ingestion job (ADF landing writes, Databricks Bronze/Silver/Gold, Snowpipe's own reads off
+  the account) depends on.
+- Added the `storage_availability_alert_threshold_percent` variable to both
+  `terraform/variables.tf` and `terraform/modules/monitoring/variables.tf`, and wired it
+  through `terraform/main.tf`'s `module "monitoring"` block.
+- Documented the new alert in `docs/runbook.md`'s Alerting section and added a troubleshooting
+  table row.
+
+
 ## 2026-12-11 — Currency-diversity watchlist view
 
 - Added `snowflake/ddl/15_create_currency_diversity_watchlist.sql`:

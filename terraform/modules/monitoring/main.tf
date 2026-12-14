@@ -391,3 +391,42 @@ resource "azurerm_monitor_metric_alert" "storage_capacity_warning" {
   description = "ADLS storage account used capacity exceeded ${var.storage_capacity_alert_threshold_bytes} bytes (averaged over a 6-hour window) -- a capacity-planning warning, not a failure alert; review the lifecycle management policy's tiering/retention settings or request a quota increase before the account approaches its practical ceiling."
   tags        = var.tags
 }
+
+
+# Unlike storage_capacity_warning above, which is a slow-moving capacity-planning signal,
+# this watches the ADLS account's own Availability metric -- the platform-reported percentage
+# of requests against the account that succeeded, net of client-side errors (bad requests,
+# auth failures) the account isn't responsible for. A sustained dip below threshold means the
+# account's own read/write success rate is degrading, which every daily ingestion job (ADF
+# landing writes, Databricks Bronze/Silver/Gold reads+writes, Snowpipe's own reads off the
+# account) depends on -- unlike the log-based alerts above, which only catch a *specific*
+# operation going wrong (delete, pipeline run, job run), this is a blunter but faster backstop
+# for the storage account itself misbehaving in a way none of those would individually flag.
+resource "azurerm_monitor_metric_alert" "storage_availability_warning" {
+  name                = "alert-${var.name_prefix}-storage-availability-warning"
+  resource_group_name = var.resource_group_name
+  scopes              = [var.storage_account_id]
+  severity            = 1
+
+  # A short window relative to storage_capacity_warning's 6-hour one above -- Availability
+  # degrading is a near-real-time failure signal, not a slow trend, so this uses the shortest
+  # window azurerm_monitor_metric_alert supports that still smooths over a single transient
+  # blip rather than a sustained drop.
+  frequency   = "PT5M"
+  window_size = "PT15M"
+
+  criteria {
+    metric_namespace = "Microsoft.Storage/storageAccounts"
+    metric_name      = "Availability"
+    aggregation      = "Average"
+    operator         = "LessThan"
+    threshold        = var.storage_availability_alert_threshold_percent
+  }
+
+  action {
+    action_group_id = azurerm_monitor_action_group.data_alerts.id
+  }
+
+  description = "ADLS storage account Availability averaged below ${var.storage_availability_alert_threshold_percent}% over a 15-minute window -- the account's own read/write success rate is degrading; check the Azure Storage service health status and the account's own firewall/VNet rules before assuming a downstream job is at fault."
+  tags        = var.tags
+}
