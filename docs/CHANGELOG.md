@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-15 — IP-reuse watchlist view
+
+- Added `snowflake/ddl/17_create_ip_reuse_watchlist.sql`: `VW_IP_REUSE_WATCHLIST` (per-IP
+  rollup of distinct accounts transacting from the same address in a trailing 24h window)
+  and `VW_IP_REUSE_TRIAGE_QUEUE` (ELEVATED/HIGH IPs joined back to the individual accounts
+  and transactions that shared them) -- the fraud-ops-queryable counterpart to the
+  `add_ip_reuse_feature` Databricks model feature added 2026-12-14, following the same
+  model-feature/Snowflake-watchlist split already used for round-amount structuring and
+  card-testing. Sourced from `RAW.RAW_TRANSACTIONS` rather than `MARTS.FCT_TRANSACTIONS`,
+  since `ip_address` does not survive into the curated fact table.
+- Updated `docs/data_dictionary.md` with both views' column definitions and
+  `docs/runbook.md`'s Daily operation section with the IP-reuse triage query.
+
 ## 2026-12-14 — IP-reuse fraud feature
 
 - Added `add_ip_reuse_feature` to `databricks/src/transformations/fraud_features.py`:
