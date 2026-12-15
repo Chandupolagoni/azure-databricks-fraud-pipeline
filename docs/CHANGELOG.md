@@ -4,6 +4,26 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-14 — IP-reuse fraud feature
+
+- Added `add_ip_reuse_feature` to `databricks/src/transformations/fraud_features.py`:
+  distinct accounts transacting from the same `ip_address` in a trailing 24h window
+  (`distinct_accounts_per_ip_24h`), mirroring `add_device_reuse_feature`'s windowing
+  exactly but partitioned on IP instead of device. `device_id` is only populated for
+  channels that actually fingerprint a device (mobile app, a recognized browser) --
+  card-present swipes and phone/IVR-channel transactions carry no device fingerprint
+  at all, so the existing shared-device signal has blind spots for exactly the channels
+  where a fraud ring working several stolen accounts from one NAT'd IP or VPN exit node
+  would otherwise go undetected. `ip_address` lands in `RAW_TRANSACTIONS` and survives
+  `cleansing.py::apply_data_quality_rules` for every channel, making it a strictly
+  wider-coverage fallback for the same shared-infrastructure pattern. Also corrected
+  `add_device_reuse_feature`'s docstring, which claimed to cover "device/IP" while only
+  ever implementing the device-side partition.
+- Documented `distinct_accounts_per_ip_24h` in `docs/data_dictionary.md`.
+- Added `tests/test_fraud_features.py::test_ip_reuse_counts_distinct_accounts` and
+  `::test_ip_reuse_does_not_flag_single_account_on_its_own_ip` covering the shared-IP
+  count and the no-signal single-account case.
+
 ## 2026-12-14 — Round-amount structuring watchlist view
 
 - Added `snowflake/ddl/16_create_round_amount_structuring_watchlist.sql`:

@@ -16,6 +16,7 @@ from transformations.fraud_features import (  # noqa: E402
     add_device_reuse_feature,
     add_first_time_merchant_feature,
     add_geo_velocity_feature,
+    add_ip_reuse_feature,
     add_merchant_risk_score,
     add_new_device_for_account_feature,
     add_night_transaction_feature,
@@ -55,6 +56,33 @@ def test_device_reuse_counts_distinct_accounts(spark):
 
     out = add_device_reuse_feature(df).orderBy("transaction_ts").collect()
     assert out[-1]["distinct_accounts_per_device_24h"] >= 2
+
+
+def test_ip_reuse_counts_distinct_accounts(spark):
+    df = spark.createDataFrame(
+        [
+            ("203.0.113.5", "a1", "2024-01-01 00:00:00"),
+            ("203.0.113.5", "a2", "2024-01-01 01:00:00"),
+            ("203.0.113.5", "a3", "2024-01-01 02:00:00"),
+        ],
+        ["ip_address", "account_id", "transaction_ts"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = add_ip_reuse_feature(df).orderBy("transaction_ts").collect()
+    assert out[-1]["distinct_accounts_per_ip_24h"] >= 2
+
+
+def test_ip_reuse_does_not_flag_single_account_on_its_own_ip(spark):
+    df = spark.createDataFrame(
+        [
+            ("203.0.113.5", "a1", "2024-01-01 00:00:00"),
+            ("203.0.113.5", "a1", "2024-01-01 01:00:00"),
+        ],
+        ["ip_address", "account_id", "transaction_ts"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = add_ip_reuse_feature(df).orderBy("transaction_ts").collect()
+    assert out[-1]["distinct_accounts_per_ip_24h"] == 1
 
 
 def test_merchant_risk_score_fills_default_when_missing(spark):

@@ -27,6 +27,7 @@
 | is_impossible_travel | boolean | Country changed faster than physically plausible since prior transaction |
 | is_amount_outlier | boolean | Transaction amount more than 3 standard deviations above this account's trailing 30-day mean |
 | distinct_accounts_per_device_24h | number | Distinct accounts seen on the same device in trailing 24h (shared-device signal) |
+| distinct_accounts_per_ip_24h | number | Distinct accounts seen on the same IP address in trailing 24h (shared-infrastructure signal; covers channels with no device_id) |
 | merchant_risk_score | float | Historical chargeback-rate-derived merchant category risk score (0–1) |
 | account_merchant_txn_seq | number | Cumulative count of this account's transactions with this specific merchant, including the current one |
 | is_first_time_merchant | boolean | `True` when this is the account's first-ever transaction with this merchant (`account_merchant_txn_seq == 1`) |
