@@ -72,7 +72,7 @@ def add_geo_velocity_feature(df: DataFrame) -> DataFrame:
 
 
 def add_device_reuse_feature(df: DataFrame) -> DataFrame:
-    """Distinct accounts seen on the same device/IP in the trailing 24h — a shared-device signal."""
+    """Distinct accounts seen on the same device in the trailing 24h — a shared-device signal."""
     device_window = (
         Window.partitionBy("device_id")
         .orderBy(F.col("transaction_ts").cast("long"))
@@ -81,6 +81,30 @@ def add_device_reuse_feature(df: DataFrame) -> DataFrame:
     return df.withColumn(
         "distinct_accounts_per_device_24h",
         F.approx_count_distinct("account_id").over(device_window),
+    )
+
+
+def add_ip_reuse_feature(df: DataFrame) -> DataFrame:
+    """Distinct accounts seen on the same IP address in the trailing 24h.
+
+    `add_device_reuse_feature` above covers the shared-device case, but `device_id` is
+    only populated for channels that actually fingerprint a device (the mobile app, a
+    recognized browser) -- `RAW_TRANSACTIONS.ip_address` lands and survives
+    `cleansing.py::apply_data_quality_rules` for every channel, including card-present
+    swipes and IVR/phone-channel transactions where no device fingerprint exists at all,
+    so it's a strictly wider-coverage fallback for the same shared-infrastructure signal
+    (a fraud ring working several stolen accounts from one NAT'd IP or VPN exit node).
+    Mirrors `add_device_reuse_feature`'s windowing exactly, partitioned on `ip_address`
+    instead of `device_id`.
+    """
+    ip_window = (
+        Window.partitionBy("ip_address")
+        .orderBy(F.col("transaction_ts").cast("long"))
+        .rangeBetween(-86400, 0)
+    )
+    return df.withColumn(
+        "distinct_accounts_per_ip_24h",
+        F.approx_count_distinct("account_id").over(ip_window),
     )
 
 
@@ -276,6 +300,7 @@ def build_fraud_feature_set(df: DataFrame, merchant_risk_lookup: DataFrame) -> D
     df = add_transaction_velocity_features(df)
     df = add_geo_velocity_feature(df)
     df = add_device_reuse_feature(df)
+    df = add_ip_reuse_feature(df)
     df = add_amount_deviation_feature(df)
     df = add_first_time_merchant_feature(df)
     df = add_new_device_for_account_feature(df)
