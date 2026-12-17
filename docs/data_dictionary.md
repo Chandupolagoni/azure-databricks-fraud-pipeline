@@ -239,6 +239,29 @@ from. See DDL in `snowflake/ddl/16_create_round_amount_structuring_watchlist.sql
 sorted by `round_amount_count_7d` then `round_amount_rate_7d`, both descending -- see
 `docs/runbook.md`'s Daily operation section.
 
+## Snowflake: `MARTS.VW_IP_REUSE_WATCHLIST`, `MARTS.VW_IP_REUSE_TRIAGE_QUEUE`
+
+Fraud-ops-queryable counterpart to the Databricks `add_ip_reuse_feature` model feature --
+flags IP addresses shared by several distinct accounts in a trailing 24h window (a ring
+working several stolen accounts from one NAT'd IP or VPN exit node). Sourced from
+`RAW.RAW_TRANSACTIONS` rather than `MARTS.FCT_TRANSACTIONS`, since `ip_address` does not
+survive into the curated fact table. See DDL in `snowflake/ddl/17_create_ip_reuse_watchlist.sql`.
+
+`VW_IP_REUSE_WATCHLIST` (one row per IP address):
+
+| Column | Type | Description |
+|---|---|---|
+| ip_address | string | The shared IP address being evaluated |
+| distinct_accounts_24h | number | Distinct `account_id`s transacting from this IP in the trailing 24h |
+| txn_count_24h | number | Total transaction count from this IP in the window |
+| last_transaction_ts | timestamp | Most recent transaction from this IP |
+| ip_reuse_risk_tier | string | `NORMAL`, `ELEVATED` (>=3 distinct accounts), or `HIGH` (>=5 distinct accounts) |
+
+`VW_IP_REUSE_TRIAGE_QUEUE` joins `ELEVATED`/`HIGH` IPs back to the individual transactions
+and accounts that shared them, sorted by `distinct_accounts_24h` then transaction time, both
+descending -- so an analyst goes straight from "this IP is hot" to "these are the accounts to
+pull up" -- see `docs/runbook.md`'s Daily operation section.
+
 ## Snowflake: `MARTS.VW_IMPOSSIBLE_TRAVEL_WATCHLIST`, `MARTS.VW_IMPOSSIBLE_TRAVEL_TRIAGE_QUEUE`
 
 Flags a transaction whose `country_code` differs from the same account's immediately
