@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-18 — Device-reuse watchlist view
+
+- Added `snowflake/ddl/18_create_device_reuse_watchlist.sql`: `VW_DEVICE_REUSE_WATCHLIST`
+  (per-device rollup of distinct accounts transacting from the same device fingerprint in
+  a trailing 24h window) and `VW_DEVICE_REUSE_TRIAGE_QUEUE` (ELEVATED/HIGH devices joined
+  back to the individual accounts and transactions that shared them) -- the
+  fraud-ops-queryable counterpart to the `add_device_reuse_feature` Databricks model
+  feature, which previously had no dedicated watchlist unlike every other
+  shared-infrastructure signal (IP-reuse, card-testing). Sourced from
+  `RAW.RAW_TRANSACTIONS` rather than `MARTS.FCT_TRANSACTIONS`, since `device_id` does not
+  survive into the curated fact table, same as `ip_address`. Risk tiers are set one notch
+  lower than the IP-reuse watchlist's (ELEVATED at 2 distinct accounts, HIGH at 4) since a
+  device match is a stronger, harder-to-share-innocently signal than an IP match.
+- Updated `docs/data_dictionary.md` with both views' column definitions and
+  `docs/runbook.md`'s Daily operation section with the device-reuse triage query.
+
 ## 2026-12-15 — IP-reuse watchlist view
 
 - Added `snowflake/ddl/17_create_ip_reuse_watchlist.sql`: `VW_IP_REUSE_WATCHLIST` (per-IP

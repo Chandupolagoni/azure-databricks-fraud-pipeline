@@ -262,6 +262,32 @@ and accounts that shared them, sorted by `distinct_accounts_24h` then transactio
 descending -- so an analyst goes straight from "this IP is hot" to "these are the accounts to
 pull up" -- see `docs/runbook.md`'s Daily operation section.
 
+## Snowflake: `MARTS.VW_DEVICE_REUSE_WATCHLIST`, `MARTS.VW_DEVICE_REUSE_TRIAGE_QUEUE`
+
+Fraud-ops-queryable counterpart to the Databricks `add_device_reuse_feature` model feature --
+flags devices shared by several distinct accounts in a trailing 24h window (a ring working
+several stolen accounts from one device). Sourced from `RAW.RAW_TRANSACTIONS` rather than
+`MARTS.FCT_TRANSACTIONS`, since `device_id` does not survive into the curated fact table,
+same as `ip_address`. Risk tiers are set one notch lower than
+`VW_IP_REUSE_WATCHLIST`'s (ELEVATED at 2 distinct accounts, HIGH at 4) since a device
+fingerprint is a much harder thing for two unrelated cardholders to share legitimately than
+an IP address. See DDL in `snowflake/ddl/18_create_device_reuse_watchlist.sql`.
+
+`VW_DEVICE_REUSE_WATCHLIST` (one row per device):
+
+| Column | Type | Description |
+|---|---|---|
+| device_id | string | The shared device fingerprint being evaluated |
+| distinct_accounts_24h | number | Distinct `account_id`s transacting from this device in the trailing 24h |
+| txn_count_24h | number | Total transaction count from this device in the window |
+| last_transaction_ts | timestamp | Most recent transaction from this device |
+| device_reuse_risk_tier | string | `NORMAL`, `ELEVATED` (>=2 distinct accounts), or `HIGH` (>=4 distinct accounts) |
+
+`VW_DEVICE_REUSE_TRIAGE_QUEUE` joins `ELEVATED`/`HIGH` devices back to the individual
+transactions and accounts that shared them, sorted by `distinct_accounts_24h` then
+transaction time, both descending -- so an analyst goes straight from "this device is hot"
+to "these are the accounts to pull up" -- see `docs/runbook.md`'s Daily operation section.
+
 ## Snowflake: `MARTS.VW_IMPOSSIBLE_TRAVEL_WATCHLIST`, `MARTS.VW_IMPOSSIBLE_TRAVEL_TRIAGE_QUEUE`
 
 Flags a transaction whose `country_code` differs from the same account's immediately
