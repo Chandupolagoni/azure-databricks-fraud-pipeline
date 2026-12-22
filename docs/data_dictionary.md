@@ -311,3 +311,26 @@ much, how often, or how long since. See DDL in
 `VW_IMPOSSIBLE_TRAVEL_TRIAGE_QUEUE` is the watchlist filtered to `ELEVATED`/`CRITICAL`, sorted
 by `minutes_since_prior` ascending then `flagged_amount` descending -- see
 `docs/runbook.md`'s Daily operation section.
+
+## Snowflake: `MARTS.VW_MERCHANT_VOLUME_SPIKE_WATCHLIST`, `MARTS.VW_MERCHANT_VOLUME_SPIKE_TRIAGE_QUEUE`
+
+Flags a merchant whose trailing-1-hour transaction count is running far hotter than its own
+trailing-7-day average hourly volume -- unlike `VW_MERCHANT_RISK_SUMMARY`'s 30-day flagged-rate
+view, this is driven by raw volume against the merchant's own baseline, not a flagged rate, and
+is the first watchlist driven by the merchant side rather than a single account's behavior. See
+DDL in `snowflake/ddl/19_create_merchant_volume_spike_watchlist.sql`.
+
+| Column | Type | Description |
+|---|---|---|
+| merchant_id | string | Merchant identifier |
+| merchant_category | string | Merchant category code |
+| txn_count_7d | number | Total transaction count over the trailing 7 days |
+| avg_hourly_txn_count_7d | float | `txn_count_7d` averaged over 168 hours -- the merchant's own baseline |
+| txn_count_1h | number | Transaction count in the trailing 1 hour |
+| distinct_accounts_1h | number | Distinct accounts transacting at this merchant in the trailing 1 hour |
+| txn_volume_1h | decimal | Transaction amount sum in the trailing 1 hour |
+| hourly_spike_ratio | float | `txn_count_1h` divided by `avg_hourly_txn_count_7d` |
+| spike_tier | string | `INSUFFICIENT_BASELINE` (<1 txn/hour baseline), `NORMAL`, `ELEVATED` (>=5 txns/hour and >=3x baseline), or `HIGH` (>=10 txns/hour and >=5x baseline) |
+
+`VW_MERCHANT_VOLUME_SPIKE_TRIAGE_QUEUE` is the watchlist filtered to `ELEVATED`/`HIGH`, sorted by
+`hourly_spike_ratio` descending -- see `docs/runbook.md`'s Daily operation section.
