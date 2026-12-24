@@ -87,7 +87,3 @@ See [`docs/runbook.md`](docs/runbook.md) for the full deployment and operations 
 ## Project status
 
 This project is under active, incremental development — new modules, tests, and docs are added on an ongoing basis (see [`docs/CHANGELOG.md`](docs/CHANGELOG.md)).
-
-## License
-
-MIT — see [`LICENSE`](LICENSE).
