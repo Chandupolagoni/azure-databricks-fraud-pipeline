@@ -4,6 +4,23 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-22 — Merchant volume-spike watchlist view
+
+- Added `snowflake/ddl/19_create_merchant_volume_spike_watchlist.sql`:
+  `VW_MERCHANT_VOLUME_SPIKE_WATCHLIST` (trailing-1h transaction count per merchant compared
+  against that merchant's own trailing-7-day average hourly volume) and
+  `VW_MERCHANT_VOLUME_SPIKE_TRIAGE_QUEUE` (ELEVATED/HIGH merchants, worst first by spike
+  ratio) -- the first watchlist driven by the merchant side rather than a single account's
+  behavior, catching a compromised POS terminal or complicit merchant batching through
+  stolen cards spread across many different accounts, a pattern none of the account-side
+  views (velocity, card-testing, impossible-travel, currency-diversity, round-amount,
+  IP/device-reuse) are positioned to catch on their own. Baseline is each merchant's own
+  trailing-7-day average rather than a fixed count, so a high-volume and a low-volume
+  merchant are each compared against their own normal cadence instead of one flat
+  threshold.
+- Updated `docs/data_dictionary.md` with both views' column definitions and
+  `docs/runbook.md`'s Daily operation section with the merchant volume-spike triage query.
+
 ## 2026-12-18 — Device-reuse watchlist view
 
 - Added `snowflake/ddl/18_create_device_reuse_watchlist.sql`: `VW_DEVICE_REUSE_WATCHLIST`
