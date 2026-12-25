@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-25 — Merchant category diversity feature
+
+- Added `add_merchant_category_diversity_feature` to
+  `databricks/src/transformations/fraud_features.py`: trailing-24h distinct `merchant_category`
+  count per account (`distinct_merchant_categories_24h`) and a flag at or above the new
+  `MERCHANT_CATEGORY_DIVERSITY_THRESHOLD` (5) (`is_wide_merchant_category_spread_24h`) -- mirrors
+  `add_currency_diversity_feature`'s shape and windowing, but catches a stolen card being run
+  across many unrelated merchant categories in a short window (a pattern `add_first_time_merchant_feature`
+  only sees one merchant at a time, and `add_currency_diversity_feature` doesn't see at all unless
+  the categories also span currencies) once it clears its first test authorization. Wired into
+  `build_fraud_feature_set`.
+- Added `tests/test_fraud_features.py::test_merchant_category_diversity_flags_wide_spread_in_window`
+  and `::test_merchant_category_diversity_does_not_flag_routine_spread` covering the threshold and
+  a normal single-cardholder day's category spread.
+- Updated `docs/data_dictionary.md`'s Gold feature table with the two new columns.
+
 ## 2026-12-22 — Merchant volume-spike watchlist view
 
 - Added `snowflake/ddl/19_create_merchant_volume_spike_watchlist.sql`:
