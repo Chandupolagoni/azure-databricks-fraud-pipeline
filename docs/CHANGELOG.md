@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-25 — New-device-for-account watchlist view
+
+- Added `snowflake/ddl/20_create_new_device_for_account_watchlist.sql`:
+  `VW_NEW_DEVICE_FOR_ACCOUNT_WATCHLIST` / `VW_NEW_DEVICE_FOR_ACCOUNT_TRIAGE_QUEUE`, the
+  fraud-ops-queryable counterpart to the Databricks `add_new_device_for_account_feature`
+  model feature -- flags an account transacting from 2+ brand-new devices in a trailing 48h
+  window, the account-side mirror of `VW_DEVICE_REUSE_WATCHLIST` (which watches a device for
+  multiple accounts instead), closing the one account-takeover gap flagged as a good next
+  increment in the previous entry
+- Updated `docs/data_dictionary.md` and `docs/runbook.md` with the new view's columns, risk
+  tiers, and a Daily operation triage bullet
+
 ## 2026-12-25 — Merchant category diversity feature
 
 - Added `add_merchant_category_diversity_feature` to
