@@ -39,6 +39,8 @@
 | night_transaction_rate_7d | float | Trailing 7-day fraction of this account's transactions flagged `is_night_transaction` |
 | distinct_currencies_24h | number | Count of distinct `currency` values this account has transacted in over the trailing 24h |
 | is_multi_currency_24h | boolean | `True` when `distinct_currencies_24h` is at or above `MULTI_CURRENCY_THRESHOLD` (3) |
+| distinct_merchant_categories_24h | number | Count of distinct `merchant_category` values this account has transacted in over the trailing 24h |
+| is_wide_merchant_category_spread_24h | boolean | `True` when `distinct_merchant_categories_24h` is at or above `MERCHANT_CATEGORY_DIVERSITY_THRESHOLD` (5) |
 
 ## Snowflake: `MARTS.FCT_TRANSACTIONS`, `MARTS.FRAUD_RISK_SCORES`
 

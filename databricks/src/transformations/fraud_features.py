@@ -26,6 +26,14 @@ NIGHT_HOUR_END = 5
 # above that rather than firing on the first sign of any cross-border activity at all.
 MULTI_CURRENCY_THRESHOLD = 3
 
+# Minimum trailing-24h distinct-merchant-category count flagged by
+# add_merchant_category_diversity_feature below. A handful of categories in a day (grocery,
+# gas, a restaurant) is ordinary single-cardholder spending; a sudden spread across many
+# unrelated categories in the same window looks more like a stolen card being tested across
+# whatever a fraudster can reach next than one person's errands, so the threshold is set
+# above typical daily variety rather than firing on the first sign of any spread at all.
+MERCHANT_CATEGORY_DIVERSITY_THRESHOLD = 5
+
 
 def add_transaction_velocity_features(df: DataFrame) -> DataFrame:
     """Count and sum of transactions per account over trailing 1h/24h windows."""
@@ -296,6 +304,33 @@ def add_currency_diversity_feature(df: DataFrame) -> DataFrame:
     )
 
 
+def add_merchant_category_diversity_feature(df: DataFrame) -> DataFrame:
+    """Flags an account transacting across an unusually wide spread of merchant categories.
+
+    `add_currency_diversity_feature` looks at currency spread, and `add_first_time_merchant_feature`
+    flags a single unfamiliar merchant, but neither says anything about an account suddenly
+    spanning many unrelated *categories* of merchant in a short window -- a classic signal once
+    a stolen card clears its first test authorization and gets run through whatever a fraudster
+    can reach next (gas, electronics, a wire-transfer-adjacent service, jewelry), rather than the
+    handful of categories a single legitimate cardholder's own routine normally touches in a day.
+    Mirrors `add_currency_diversity_feature`'s windowing and shape exactly, partitioned on
+    `account_id` and counting distinct `merchant_category` instead of `currency`.
+    """
+    account_window_24h = (
+        Window.partitionBy("account_id")
+        .orderBy(F.col("transaction_ts").cast("long"))
+        .rangeBetween(-86400, 0)
+    )
+
+    return df.withColumn(
+        "distinct_merchant_categories_24h",
+        F.approx_count_distinct("merchant_category").over(account_window_24h),
+    ).withColumn(
+        "is_wide_merchant_category_spread_24h",
+        F.col("distinct_merchant_categories_24h") >= MERCHANT_CATEGORY_DIVERSITY_THRESHOLD,
+    )
+
+
 def build_fraud_feature_set(df: DataFrame, merchant_risk_lookup: DataFrame) -> DataFrame:
     df = add_transaction_velocity_features(df)
     df = add_geo_velocity_feature(df)
@@ -308,4 +343,5 @@ def build_fraud_feature_set(df: DataFrame, merchant_risk_lookup: DataFrame) -> D
     df = add_round_amount_feature(df)
     df = add_night_transaction_feature(df)
     df = add_currency_diversity_feature(df)
+    df = add_merchant_category_diversity_feature(df)
     return df

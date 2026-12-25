@@ -17,6 +17,7 @@ from transformations.fraud_features import (  # noqa: E402
     add_first_time_merchant_feature,
     add_geo_velocity_feature,
     add_ip_reuse_feature,
+    add_merchant_category_diversity_feature,
     add_merchant_risk_score,
     add_new_device_for_account_feature,
     add_night_transaction_feature,
@@ -339,4 +340,43 @@ def test_currency_diversity_does_not_flag_single_currency_activity(spark):
     out = {row["transaction_id"]: row for row in add_currency_diversity_feature(df).collect()}
     assert out["t3"]["distinct_currencies_24h"] == 1
     assert out["t3"]["is_multi_currency_24h"] is False
+
+def test_merchant_category_diversity_flags_wide_spread_in_window(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 00:00:00", "grocery"),
+            ("a1", "t2", "2024-01-01 01:00:00", "gas"),
+            ("a1", "t3", "2024-01-01 02:00:00", "electronics"),
+            ("a1", "t4", "2024-01-01 03:00:00", "jewelry"),
+            ("a1", "t5", "2024-01-01 04:00:00", "wire_transfer"),  # 5th distinct category within 24h
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "merchant_category"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {
+        row["transaction_id"]: row
+        for row in add_merchant_category_diversity_feature(df).collect()
+    }
+    assert out["t5"]["distinct_merchant_categories_24h"] == 5
+    assert out["t5"]["is_wide_merchant_category_spread_24h"] is True
+    # Only one category seen so far at t1 -- not flagged.
+    assert out["t1"]["is_wide_merchant_category_spread_24h"] is False
+
+
+def test_merchant_category_diversity_does_not_flag_routine_spread(spark):
+    df = spark.createDataFrame(
+        [
+            ("a1", "t1", "2024-01-01 00:00:00", "grocery"),
+            ("a1", "t2", "2024-01-01 08:00:00", "gas"),
+            ("a1", "t3", "2024-01-01 18:00:00", "restaurant"),
+        ],
+        ["account_id", "transaction_id", "transaction_ts", "merchant_category"],
+    ).withColumn("transaction_ts", F.to_timestamp("transaction_ts"))
+
+    out = {
+        row["transaction_id"]: row
+        for row in add_merchant_category_diversity_feature(df).collect()
+    }
+    assert out["t3"]["distinct_merchant_categories_24h"] == 3
+    assert out["t3"]["is_wide_merchant_category_spread_24h"] is False
 
