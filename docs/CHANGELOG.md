@@ -4,6 +4,18 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-27 — Amount-deviation watchlist view
+
+- Added `snowflake/ddl/21_create_amount_deviation_watchlist.sql`:
+  `VW_AMOUNT_DEVIATION_WATCHLIST` / `VW_AMOUNT_DEVIATION_TRIAGE_QUEUE`, the
+  fraud-ops-queryable counterpart to the Databricks `add_amount_deviation_feature` model
+  feature -- flags a trailing-24h transaction whose amount sits 3.0+ standard deviations
+  above that account's own trailing 30-day mean, closing the last of the three
+  Databricks-only fraud features (amount-deviation, first-time-merchant, night-transaction)
+  flagged as having no dedicated Snowflake watchlist
+- Updated `docs/data_dictionary.md` and `docs/runbook.md` with the new view's columns, risk
+  tiers, and a Daily operation triage bullet
+
 ## 2026-12-25 — New-device-for-account watchlist view
 
 - Added `snowflake/ddl/20_create_new_device_for_account_watchlist.sql`:

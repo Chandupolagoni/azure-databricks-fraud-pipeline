@@ -364,3 +364,32 @@ individual first-use device and its first-seen timestamp, sorted by `new_devices
 first-use time, both descending -- so an analyst goes straight from "this account is
 burning through new devices" to "these are the devices and timestamps to pull up" -- see
 `docs/runbook.md`'s Daily operation section.
+
+## Snowflake: `MARTS.VW_AMOUNT_DEVIATION_WATCHLIST`, `MARTS.VW_AMOUNT_DEVIATION_TRIAGE_QUEUE`
+
+Fraud-ops-queryable counterpart to the Databricks `add_amount_deviation_feature` model
+feature -- flags a trailing-24h transaction whose amount is a statistical outlier (>=3.0
+standard deviations) against that same account's own trailing 30-day mean/stddev, the
+identical threshold and window `add_amount_deviation_feature` uses so the two surfaces
+never disagree on what counts as an outlier. Unlike every other watchlist in this schema
+(volume, cadence, dormancy, location, currency spread, or round-dollar shape), this is the
+only one driven by a single transaction's size relative to that specific account's own
+history. See DDL in `snowflake/ddl/21_create_amount_deviation_watchlist.sql`.
+
+`VW_AMOUNT_DEVIATION_WATCHLIST` (one row per flagged transaction):
+
+| Column | Type | Description |
+|---|---|---|
+| account_id | string | The account being evaluated |
+| transaction_id | string | The flagged transaction |
+| transaction_ts | timestamp | When the flagged transaction occurred |
+| amount | decimal | The flagged transaction's amount |
+| merchant_id | string | Merchant on the flagged transaction |
+| channel | string | Channel of the flagged transaction |
+| amount_mean_30d | decimal | Account's trailing 30-day mean transaction amount |
+| amount_stddev_30d | decimal | Account's trailing 30-day transaction amount standard deviation |
+| amount_zscore_30d | decimal | How many standard deviations above `amount_mean_30d` this transaction's amount sits |
+| deviation_risk_tier | string | `NORMAL`, `ELEVATED` (z-score >=3), or `HIGH` (z-score >=5) |
+
+`VW_AMOUNT_DEVIATION_TRIAGE_QUEUE` is the watchlist filtered to `ELEVATED`/`HIGH`, sorted by
+`amount_zscore_30d` descending -- see `docs/runbook.md`'s Daily operation section.
