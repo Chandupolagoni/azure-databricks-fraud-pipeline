@@ -336,3 +336,31 @@ DDL in `snowflake/ddl/19_create_merchant_volume_spike_watchlist.sql`.
 
 `VW_MERCHANT_VOLUME_SPIKE_TRIAGE_QUEUE` is the watchlist filtered to `ELEVATED`/`HIGH`, sorted by
 `hourly_spike_ratio` descending -- see `docs/runbook.md`'s Daily operation section.
+
+## Snowflake: `MARTS.VW_NEW_DEVICE_FOR_ACCOUNT_WATCHLIST`, `MARTS.VW_NEW_DEVICE_FOR_ACCOUNT_TRIAGE_QUEUE`
+
+Fraud-ops-queryable counterpart to the Databricks `add_new_device_for_account_feature` model
+feature -- flags an account transacting from several brand-new devices in a trailing 48h
+window (an account-takeover pattern: a stolen credential set used on the fraudster's own
+device for the first time). Sourced from `RAW.RAW_TRANSACTIONS` rather than
+`MARTS.FCT_TRANSACTIONS`, since `device_id` does not survive into the curated fact table,
+same as `VW_DEVICE_REUSE_WATCHLIST` and `VW_IP_REUSE_WATCHLIST`. Unlike those two views,
+which look at a device or IP from the shared-infrastructure side (how many distinct
+accounts used it), this looks from the account's own side -- how many distinct brand-new
+devices it has started using -- so it catches an account-takeover pattern neither of those
+views would. See DDL in `snowflake/ddl/20_create_new_device_for_account_watchlist.sql`.
+
+`VW_NEW_DEVICE_FOR_ACCOUNT_WATCHLIST` (one row per account):
+
+| Column | Type | Description |
+|---|---|---|
+| account_id | string | The account being evaluated |
+| new_devices_48h | number | Distinct devices this account used for the first time in the trailing 48h |
+| last_new_device_ts | timestamp | Timestamp of the most recent first-use transaction |
+| new_device_risk_tier | string | `NORMAL`, `ELEVATED` (>=2 new devices), or `HIGH` (>=3 new devices) |
+
+`VW_NEW_DEVICE_FOR_ACCOUNT_TRIAGE_QUEUE` joins `ELEVATED`/`HIGH` accounts back to each
+individual first-use device and its first-seen timestamp, sorted by `new_devices_48h` then
+first-use time, both descending -- so an analyst goes straight from "this account is
+burning through new devices" to "these are the devices and timestamps to pull up" -- see
+`docs/runbook.md`'s Daily operation section.
