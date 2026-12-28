@@ -364,3 +364,30 @@ individual first-use device and its first-seen timestamp, sorted by `new_devices
 first-use time, both descending -- so an analyst goes straight from "this account is
 burning through new devices" to "these are the devices and timestamps to pull up" -- see
 `docs/runbook.md`'s Daily operation section.
+
+## Snowflake: `MARTS.VW_FIRST_TIME_MERCHANT_WATCHLIST`, `MARTS.VW_FIRST_TIME_MERCHANT_TRIAGE_QUEUE`
+
+Fraud-ops-queryable counterpart to the Databricks `add_first_time_merchant_feature` model
+feature -- flags an account transacting with several brand-new merchants in a trailing 24h
+window (a stolen card's first wave of real-world testing across unfamiliar merchants, the
+missing fraud-ops-side half of that feature's own pairing with `add_amount_deviation_feature`).
+Sourced from `MARTS.FCT_TRANSACTIONS` rather than `RAW.RAW_TRANSACTIONS` -- unlike the
+device/IP-reuse and new-device-for-account views, `merchant_id` survives into the curated fact
+table, so this view can read the cleaned, deduplicated data directly. See DDL in
+`snowflake/ddl/21_create_first_time_merchant_watchlist.sql`.
+
+`VW_FIRST_TIME_MERCHANT_WATCHLIST` (one row per account):
+
+| Column | Type | Description |
+|---|---|---|
+| account_id | string | The account being evaluated |
+| new_merchants_24h | number | Distinct merchants this account transacted with for the first time in the trailing 24h |
+| new_merchant_volume_24h | decimal | Sum of the amounts of those first-time-merchant transactions |
+| last_new_merchant_ts | timestamp | Timestamp of the most recent first-use transaction |
+| first_time_merchant_tier | string | `NORMAL`, `ELEVATED` (>=3 new merchants), or `HIGH` (>=4 new merchants) |
+
+`VW_FIRST_TIME_MERCHANT_TRIAGE_QUEUE` joins `ELEVATED`/`HIGH` accounts back to each
+individual first-use merchant, its first-seen timestamp, and that transaction's amount,
+sorted by `new_merchants_24h` then `new_merchant_volume_24h`, both descending -- so an
+analyst goes straight from "this account is sweeping through new merchants" to "these are
+the merchants and amounts to pull up" -- see `docs/runbook.md`'s Daily operation section.
