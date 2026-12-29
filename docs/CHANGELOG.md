@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## 2026-12-28 — First-time-merchant watchlist view
 
-- Added `snowflake/ddl/21_create_first_time_merchant_watchlist.sql`:
+- Added `snowflake/ddl/23_create_first_time_merchant_watchlist.sql`:
   `VW_FIRST_TIME_MERCHANT_WATCHLIST` / `VW_FIRST_TIME_MERCHANT_TRIAGE_QUEUE`, the
   fraud-ops-queryable counterpart to the Databricks `add_first_time_merchant_feature`
   model feature -- flags an account transacting with 3+ brand-new merchants in a trailing
@@ -15,6 +15,18 @@ All notable changes to this project are documented here. Dates are the week the 
   unfamiliar merchants, which an amount-outlier flag alone can miss). Sourced from
   `MARTS.FCT_TRANSACTIONS` directly, since `merchant_id` survives into the curated fact
   table unlike `device_id`/`ip_address`
+- Updated `docs/data_dictionary.md` and `docs/runbook.md` with the new view's columns, risk
+  tiers, and a Daily operation triage bullet
+
+## 2026-12-27 — Amount-deviation watchlist view
+
+- Added `snowflake/ddl/21_create_amount_deviation_watchlist.sql`:
+  `VW_AMOUNT_DEVIATION_WATCHLIST` / `VW_AMOUNT_DEVIATION_TRIAGE_QUEUE`, the
+  fraud-ops-queryable counterpart to the Databricks `add_amount_deviation_feature` model
+  feature -- flags a trailing-24h transaction whose amount sits 3.0+ standard deviations
+  above that account's own trailing 30-day mean, closing the last of the three
+  Databricks-only fraud features (amount-deviation, first-time-merchant, night-transaction)
+  flagged as having no dedicated Snowflake watchlist
 - Updated `docs/data_dictionary.md` and `docs/runbook.md` with the new view's columns, risk
   tiers, and a Daily operation triage bullet
 
