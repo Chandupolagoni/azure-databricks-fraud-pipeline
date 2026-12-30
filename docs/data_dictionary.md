@@ -365,6 +365,35 @@ first-use time, both descending -- so an analyst goes straight from "this accoun
 burning through new devices" to "these are the devices and timestamps to pull up" -- see
 `docs/runbook.md`'s Daily operation section.
 
+## Snowflake: `MARTS.VW_MERCHANT_CATEGORY_DIVERSITY_WATCHLIST`, `MARTS.VW_MERCHANT_CATEGORY_DIVERSITY_TRIAGE_QUEUE`
+
+Fraud-ops-queryable counterpart to the Databricks `add_merchant_category_diversity_feature`
+model feature -- recomputes the same trailing-24h distinct `merchant_category` count directly
+off `MARTS.FCT_TRANSACTIONS`, mirroring `VW_CURRENCY_DIVERSITY_WATCHLIST`'s shape and windowing
+exactly so the model feature and the fraud-ops watchlist never disagree on what counts as
+"recent". Catches an account spreading its spend across many unrelated merchant categories in a
+short window -- a classic pattern once a stolen card clears its first test authorization and
+gets run through whatever a fraudster can reach next, rather than the handful of categories a
+single legitimate cardholder's own routine normally touches in a day. See DDL in
+`snowflake/ddl/22_create_merchant_category_diversity_watchlist.sql`.
+
+`VW_MERCHANT_CATEGORY_DIVERSITY_WATCHLIST` (one row per account, filtered to accounts at or
+above the `ELEVATED` tier):
+
+| Column | Type | Description |
+|---|---|---|
+| account_id | string | The account being evaluated |
+| distinct_merchant_categories_24h | number | Count of distinct `merchant_category` values this account transacted in over the trailing 24h |
+| txn_count_24h | number | Total transaction count for this account over the trailing 24h |
+| txn_volume_24h | decimal | Total transaction amount for this account over the trailing 24h |
+| last_transaction_ts | timestamp | Timestamp of the account's most recent transaction in the window |
+| merchant_categories_seen | array | The distinct merchant categories seen, for quick analyst review |
+| merchant_category_diversity_tier | string | `ELEVATED` (>=5 distinct categories) or `HIGH` (>=7 distinct categories) |
+
+`VW_MERCHANT_CATEGORY_DIVERSITY_TRIAGE_QUEUE` is the watchlist filtered to the `HIGH` tier,
+sorted by `distinct_merchant_categories_24h` then `txn_volume_24h`, both descending -- see
+`docs/runbook.md`'s Daily operation section.
+
 ## Snowflake: `MARTS.VW_FIRST_TIME_MERCHANT_WATCHLIST`, `MARTS.VW_FIRST_TIME_MERCHANT_TRIAGE_QUEUE`
 
 Fraud-ops-queryable counterpart to the Databricks `add_first_time_merchant_feature` model

@@ -18,6 +18,18 @@ All notable changes to this project are documented here. Dates are the week the 
 - Updated `docs/data_dictionary.md` and `docs/runbook.md` with the new view's columns, risk
   tiers, and a Daily operation triage bullet
 
+## 2026-12-27 — Merchant category diversity watchlist view
+
+- Added `snowflake/ddl/22_create_merchant_category_diversity_watchlist.sql`:
+  `VW_MERCHANT_CATEGORY_DIVERSITY_WATCHLIST` / `VW_MERCHANT_CATEGORY_DIVERSITY_TRIAGE_QUEUE`,
+  the fraud-ops-queryable counterpart to the Databricks `add_merchant_category_diversity_feature`
+  model feature -- recomputes the same trailing-24h distinct-merchant-category count directly
+  off `FCT_TRANSACTIONS`, mirroring `15_create_currency_diversity_watchlist.sql`'s shape and
+  windowing so the model feature and the fraud-ops watchlist never disagree on what counts as
+  "recent", closing the one gap where a shipped Databricks feature had no MARTS-side watchlist
+- Updated `docs/data_dictionary.md` and `docs/runbook.md` with the new view's columns, risk
+  tiers, and a Daily operation triage bullet
+
 ## 2026-12-27 — Amount-deviation watchlist view
 
 - Added `snowflake/ddl/21_create_amount_deviation_watchlist.sql`:
