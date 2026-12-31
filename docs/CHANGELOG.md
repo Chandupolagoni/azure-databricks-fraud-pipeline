@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Dates are the week the 
 
 ## [Unreleased]
 
+## 2026-12-28 — First-time-merchant watchlist view
+
+- Added `snowflake/ddl/23_create_first_time_merchant_watchlist.sql`:
+  `VW_FIRST_TIME_MERCHANT_WATCHLIST` / `VW_FIRST_TIME_MERCHANT_TRIAGE_QUEUE`, the
+  fraud-ops-queryable counterpart to the Databricks `add_first_time_merchant_feature`
+  model feature -- flags an account transacting with 3+ brand-new merchants in a trailing
+  24h window, the fraud-ops-side half of that feature's own pairing with
+  `add_amount_deviation_feature` (a stolen card's first wave of real-world testing across
+  unfamiliar merchants, which an amount-outlier flag alone can miss). Sourced from
+  `MARTS.FCT_TRANSACTIONS` directly, since `merchant_id` survives into the curated fact
+  table unlike `device_id`/`ip_address`
+- Updated `docs/data_dictionary.md` and `docs/runbook.md` with the new view's columns, risk
+  tiers, and a Daily operation triage bullet
+
 ## 2026-12-27 — Merchant category diversity watchlist view
 
 - Added `snowflake/ddl/22_create_merchant_category_diversity_watchlist.sql`:
